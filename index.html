@@ -66,11 +66,11 @@ const FORGES = [
     ] },
 ];
 const KIND = {
-  hammer:  { name: 'HAMMER',      bar: 0xff8a2a, fx: 0xffa040, txt: 'SHAPED ×2',     col: '#ffb060', snd: 140,  speed: 1 },
-  fold:    { name: 'FOLD HAMMER', bar: 0x6ad0ff, fx: 0x9fe0ff, txt: 'FOLDED ×1.5',   col: '#9fe0ff', snd: 180,  speed: 1.1 },
-  gem:     { name: 'GEM SETTER',  bar: 0x3ef0ff, fx: 0x3ef0ff, txt: 'GEM SET ×2',    col: '#9ff6ff', snd: 1200, speed: 1.35 },
-  press:   { name: 'STAMP PRESS', bar: 0xffd24a, fx: 0xffe08a, txt: 'STAMPED ×3',    col: '#ffe08a', snd: 330,  speed: 1.15 },
-  engrave: { name: 'ENGRAVER',    bar: 0xc07aff, fx: 0xd8b8ff, txt: 'ENGRAVED ×1.5', col: '#e0c8ff', snd: 520,  speed: 1.25 },
+  hammer:  { name: 'HAMMER',      bar: 0xff8a2a, fx: 0xffa040, txt: 'SHAPED ×2',     col: '#ffb060', snd: 140,  sfx: 'hammer', speed: 1 },
+  fold:    { name: 'FOLD HAMMER', bar: 0x6ad0ff, fx: 0x9fe0ff, txt: 'FOLDED ×1.5',   col: '#9fe0ff', snd: 180,  sfx: 'hammer', speed: 1.1 },
+  gem:     { name: 'GEM SETTER',  bar: 0x3ef0ff, fx: 0x3ef0ff, txt: 'GEM SET ×2',    col: '#9ff6ff', snd: 1200, sfx: 'gem',    speed: 1.35 },
+  press:   { name: 'STAMP PRESS', bar: 0xffd24a, fx: 0xffe08a, txt: 'STAMPED ×3',    col: '#ffe08a', snd: 330,  sfx: 'press',  speed: 1.15 },
+  engrave: { name: 'ENGRAVER',    bar: 0xc07aff, fx: 0xd8b8ff, txt: 'ENGRAVED ×1.5', col: '#e0c8ff', snd: 520,  sfx: 'press',  speed: 1.25 },
 };
 const UPG = [
   { id: 'smelt',  name: 'SMELTER',     desc: 'Pour faster',   base: 8 },
@@ -153,6 +153,42 @@ function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
   } catch (e) {}
 }
 
+// ---------- real assets (optional) ----------
+// Drop a file at its path and the game uses it on next load. Anything missing falls back
+// to the generated texture or the beep() synth, so the game always runs.
+// Images: drawn at in-game size ÷ 3, so scale: 3. Item sprites should be light gray (they're tinted per metal state).
+// Audio: Phaser picks the first format the browser can play, so ship .ogg plus .mp3 for older iOS.
+const ASSETS = {
+  images: {
+    blob:  { file: 'assets/art/items/blob.png',     scale: 3 },
+    slab:  { file: 'assets/art/items/slab.png',     scale: 3 },
+    ingot: { file: 'assets/art/items/ingot.png',    scale: 3 },
+    gem:   { file: 'assets/art/items/gem.png',      scale: 3 },
+    spark: { file: 'assets/art/fx/spark.png',       scale: 3 },
+    belt:  { file: 'assets/art/machines/belt.png',  scale: 3 },
+  },
+  sfx: {
+    pour:    0.5,  // smelter pour + smelter tap
+    hammer:  0.8,  // hammer + fold hammer hit
+    press:   0.8,  // stamp press + engraver hit
+    gem:     0.6,  // gem setter hit
+    miss:    0.4,  // machine strikes nothing
+    quench:  0.5,  // sizzle
+    tap:     0.5,  // tap glowing metal
+    coin:    0.6,  // cash-out (pitch rises with perfect streak)
+    levelup: 0.7,  // forge level up
+    order:   0.7,  // order complete, trophy
+    reforge: 0.7,
+    click:   0.5,  // UI buttons, buying upgrades
+    error:   0.5,  // can't afford / not ready
+  },
+  music: { file: 'music', vol: 0.35 },
+};
+const FROM_FILE = new Set(); // keys that loaded from a real file
+const FAILED = new Set();    // keys whose file is missing: don't re-request on scene restart
+const audioFiles = k => ['assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.ogg', 'assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.mp3'];
+const texScale = k => (FROM_FILE.has(k) && ASSETS.images[k] ? ASSETS.images[k].scale : 1);
+
 const FONT = '"Pixelify Sans", Arial Black, Arial, sans-serif';
 const ITEM_LOOK = {
   liquid: ['blob', 0xff7a1a, 1],
@@ -166,6 +202,28 @@ const ITEM_LOOK = {
 class Forge extends Phaser.Scene {
   constructor() { super('forge'); }
 
+  preload() {
+    this.load.on('filecomplete', key => FROM_FILE.add(key));
+    this.load.on('loaderror', file => FAILED.add(file.key));
+    for (const [k, a] of Object.entries(ASSETS.images)) if (!FAILED.has(k) && !FROM_FILE.has(k)) this.load.image(k, a.file);
+    for (const k of [...Object.keys(ASSETS.sfx), 'music']) if (!FAILED.has(k) && !FROM_FILE.has(k)) this.load.audio(k, audioFiles(k));
+  }
+
+  // Play a real sound if it loaded, otherwise run the synth fallback.
+  snd(key, fallback, opts) {
+    if (FROM_FILE.has(key)) {
+      try { this.sound.play(key, Object.assign({ volume: ASSETS.sfx[key] || 0.6 }, opts)); return; } catch (e) {}
+    }
+    if (fallback) fallback();
+  }
+
+  startMusic() {
+    if (!FROM_FILE.has('music')) return;
+    const m = this.sound.get('music');
+    if (m && m.isPlaying) return;
+    (m || this.sound.add('music', { loop: true, volume: ASSETS.music.vol })).play();
+  }
+
   create() {
     load();
     L = FORGES[S.forge];
@@ -174,12 +232,13 @@ class Forge extends Phaser.Scene {
     this.modalOpen = false; this.modalQ = []; this.toastQ = []; this.toasting = false;
     this.boostPulse = null; this.forgePulse = null;
     this.makeTextures();
+    this.startMusic();
     this.drawBackground();
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     this.beltSprites = L.belts.map(b => {
       const x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
-      const t = this.add.tileSprite(x + w / 2, b.y + 13, w, 26, 'belt').setDepth(3);
+      const t = this.add.tileSprite(x + w / 2, b.y + 13, w, 26, 'belt').setDepth(3).setTileScale(texScale('belt'));
       const r = this.add.graphics().setDepth(3);
       r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + 13, 14); r.fillCircle(x + w, b.y + 13, 14);
       r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + 13, 5); r.fillCircle(x + w, b.y + 13, 5);
@@ -212,20 +271,31 @@ class Forge extends Phaser.Scene {
     this.tick();
   }
 
+  // Generated fallbacks: only made for keys that didn't load from assets/.
   makeTextures() {
-    if (this.textures.exists('blob')) return;
     const g = this.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0xffffff, 1); g.fillCircle(18, 18, 18);
-    g.fillStyle(0x000000, 0.12); g.fillCircle(22, 24, 9); g.generateTexture('blob', 36, 36); g.clear();
-    g.fillStyle(0xffffff, 1); g.fillRoundedRect(0, 0, 52, 22, 6);
-    g.fillStyle(0x000000, 0.15); g.fillRect(4, 15, 44, 5); g.generateTexture('slab', 52, 22); g.clear();
-    g.fillStyle(0xffffff, 1); g.beginPath(); g.moveTo(8, 0); g.lineTo(46, 0); g.lineTo(54, 26); g.lineTo(0, 26); g.closePath(); g.fillPath();
-    g.fillStyle(0x000000, 0.18); g.fillRect(16, 9, 22, 4); g.generateTexture('ingot', 54, 26); g.clear();
-    g.fillStyle(0xffffff, 1); g.fillCircle(4, 4, 4); g.generateTexture('spark', 8, 8); g.clear();
-    g.fillStyle(0xffffff, 1); g.fillTriangle(7, 0, 14, 7, 7, 14); g.fillTriangle(7, 0, 0, 7, 7, 14);
-    g.fillStyle(0x000000, 0.2); g.fillTriangle(7, 7, 14, 7, 7, 14); g.generateTexture('gem', 14, 14); g.clear();
-    g.fillStyle(0x2b2b30, 1); g.fillRect(0, 0, 40, 26); g.fillStyle(0x3d3d44, 1); g.fillRect(0, 0, 20, 26);
-    g.fillStyle(0x111114, 1); g.fillRect(0, 0, 40, 3); g.fillRect(0, 23, 40, 3); g.generateTexture('belt', 40, 26);
+    const mk = (key, w, h, draw) => { if (this.textures.exists(key)) return; g.clear(); draw(); g.generateTexture(key, w, h); };
+    mk('blob', 36, 36, () => {
+      g.fillStyle(0xffffff, 1); g.fillCircle(18, 18, 18);
+      g.fillStyle(0x000000, 0.12); g.fillCircle(22, 24, 9);
+    });
+    mk('slab', 52, 22, () => {
+      g.fillStyle(0xffffff, 1); g.fillRoundedRect(0, 0, 52, 22, 6);
+      g.fillStyle(0x000000, 0.15); g.fillRect(4, 15, 44, 5);
+    });
+    mk('ingot', 54, 26, () => {
+      g.fillStyle(0xffffff, 1); g.beginPath(); g.moveTo(8, 0); g.lineTo(46, 0); g.lineTo(54, 26); g.lineTo(0, 26); g.closePath(); g.fillPath();
+      g.fillStyle(0x000000, 0.18); g.fillRect(16, 9, 22, 4);
+    });
+    mk('spark', 8, 8, () => { g.fillStyle(0xffffff, 1); g.fillCircle(4, 4, 4); });
+    mk('gem', 14, 14, () => {
+      g.fillStyle(0xffffff, 1); g.fillTriangle(7, 0, 14, 7, 7, 14); g.fillTriangle(7, 0, 0, 7, 7, 14);
+      g.fillStyle(0x000000, 0.2); g.fillTriangle(7, 7, 14, 7, 7, 14);
+    });
+    mk('belt', 40, 26, () => {
+      g.fillStyle(0x2b2b30, 1); g.fillRect(0, 0, 40, 26); g.fillStyle(0x3d3d44, 1); g.fillRect(0, 0, 20, 26);
+      g.fillStyle(0x111114, 1); g.fillRect(0, 0, 40, 3); g.fillRect(0, 23, 40, 3);
+    });
     g.destroy();
   }
 
@@ -256,7 +326,7 @@ class Forge extends Phaser.Scene {
     z.on('pointerdown', () => {
       this.fill = Math.min(1, this.fill + 0.2);
       this.burst(x, y - 50, 0xff8a2a, 5, true);
-      beep(180 + this.fill * 200, 0.05, 'sine', 0.04);
+      this.snd('pour', () => beep(180 + this.fill * 200, 0.05, 'sine', 0.04), { rate: 0.9 + this.fill * 0.4 });
       this.tapped();
     });
   }
@@ -285,8 +355,8 @@ class Forge extends Phaser.Scene {
     } else {
       c.add(this.add.rectangle(0, -14, 76, 40, 0x2a5a6a).setStrokeStyle(3, 0x3ef0ff));
       c.add(this.add.triangle(0, 14, -16, 0, 16, 0, 0, 18, 0x3ef0ff));
-      c.add(this.add.image(-14, -14, 'gem').setTint(0x3ef0ff));
-      c.add(this.add.image(14, -14, 'gem').setTint(0xff5ad8));
+      c.add(this.add.image(-14, -14, 'gem').setTint(0x3ef0ff).setScale(texScale('gem')));
+      c.add(this.add.image(14, -14, 'gem').setTint(0xff5ad8).setScale(texScale('gem')));
     }
     const lockTxt = this.add.text(x, by - 70, 'UNLOCKS\nAT LV ' + (d.unlock || 1), { fontFamily: FONT, fontSize: '18px', color: '#ffffff', align: 'center', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(8).setVisible(false);
     const st = { kind, x, belt: d.belt, unlock: d.unlock || 1, c, bar, rest, slamY, timer: 0, busy: false, locked: false, g, label, lockTxt };
@@ -434,8 +504,9 @@ class Forge extends Phaser.Scene {
 
   setItemState(it, st) {
     const v = ITEM_LOOK[st];
-    it.state = st; it.setTexture(v[0]); it.setTint(v[1]); it.baseScale = v[2]; it.setScale(v[2]);
-    if (it.input) it.input.hitArea.setTo(it.width / 2, it.height / 2, 30);
+    const sc = v[2] * texScale(v[0]);
+    it.state = st; it.setTexture(v[0]); it.setTint(v[1]); it.baseScale = sc; it.setScale(sc);
+    if (it.input) it.input.hitArea.setTo(it.width / 2, it.height / 2, 30 / sc);
   }
 
   pour() {
@@ -449,7 +520,7 @@ class Forge extends Phaser.Scene {
     this.tweens.add({ targets: stream, scaleY: 0, alpha: 0, duration: 260, onComplete: () => stream.destroy() });
     this.tweens.add({ targets: sp, y: L.belts[0].y - 18, duration: 200, ease: 'Quad.easeIn',
       onComplete: () => { if (sp.active) { sp.mode = 'belt'; this.burst(sp.x, L.belts[0].y - 6, 0xff7a1a, 5); } } });
-    beep(220, 0.06, 'sine', 0.03);
+    this.snd('pour', () => beep(220, 0.06, 'sine', 0.03), { volume: 0.25 });
   }
 
   dropNext(it) {
@@ -483,14 +554,14 @@ class Forge extends Phaser.Scene {
       else if (st.kind === 'engrave' && (it.state === 'ingot' || it.state === 'slug') && !it.engraved) { it.engraved = true; it.mult *= 1.5; it.setTint(it.state === 'ingot' ? 0xfff2b0 : 0xd0a070); hit++; }
       else if (st.kind === 'gem' && !it.gem && (it.state === 'bar' || it.state === 'lump')) {
         it.gem = true; it.mult *= 2;
-        it.gemSprite = this.add.image(it.x, it.y, 'gem').setTint(Phaser.Utils.Array.GetRandom([0x3ef0ff, 0xff5ad8, 0x7dff8a])).setDepth(5.5);
+        it.gemSprite = this.add.image(it.x, it.y, 'gem').setScale(texScale('gem')).setTint(Phaser.Utils.Array.GetRandom([0x3ef0ff, 0xff5ad8, 0x7dff8a])).setDepth(5.5);
         hit++;
       }
     }
     if (st.kind !== 'gem') this.cameras.main.shake(hit ? 90 : 50, hit ? 0.006 : 0.002);
     this.burst(st.x, b.y - 10, K.fx, hit ? 14 : 4);
-    if (hit) { beep(K.snd, 0.1, st.kind === 'gem' ? 'sine' : 'square', 0.06); this.floatText(st.x, b.y - 70, K.txt, K.col, 22); }
-    else beep(90, 0.05, 'triangle', 0.03);
+    if (hit) { this.snd(K.sfx, () => beep(K.snd, 0.1, st.kind === 'gem' ? 'sine' : 'square', 0.06)); this.floatText(st.x, b.y - 70, K.txt, K.col, 22); }
+    else this.snd('miss', () => beep(90, 0.05, 'triangle', 0.03));
   }
 
   quench(it) {
@@ -498,10 +569,10 @@ class Forge extends Phaser.Scene {
     else if (it.state === 'slab') { it.mult *= 1.5; this.setItemState(it, 'bar'); this.floatText(it.x, L.belts[1].y - 50, 'TEMPERED ×1.5', '#9fd0ff', 18); }
     const e = this.add.particles(it.x, L.belts[1].y - 20, 'spark', {
       speed: { min: 30, max: 90 }, angle: { min: 250, max: 290 }, lifespan: 700, gravityY: -80,
-      scale: { start: 2, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xdde6ee, emitting: false
+      scale: { start: 2 / texScale('spark'), end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xdde6ee, emitting: false
     }).setDepth(9);
     e.explode(10); this.time.delayedCall(900, () => e.destroy());
-    beep(900, 0.12, 'sawtooth', 0.012);
+    this.snd('quench', () => beep(900, 0.12, 'sawtooth', 0.012));
   }
 
   tapItem(it) {
@@ -511,7 +582,7 @@ class Forge extends Phaser.Scene {
     this.burst(it.x, it.y, 0xfff0c0, 6);
     this.floatText(it.x, it.y - 30, it.taps === 3 ? 'MAX!' : '+25%', '#fff0c0', 18);
     this.tweens.add({ targets: it, scaleX: it.baseScale * 1.35, scaleY: it.baseScale * 0.7, duration: 60, yoyo: true });
-    beep(500 + it.taps * 120, 0.05, 'square', 0.035);
+    this.snd('tap', () => beep(500 + it.taps * 120, 0.05, 'square', 0.035), { rate: 1 + it.taps * 0.15 });
   }
 
   removeItem(it) {
@@ -534,7 +605,8 @@ class Forge extends Phaser.Scene {
     this.floatText(BIN.x - 30, BIN.y - 50, '+$' + fmt(v), gem ? '#9ff6ff' : perfect ? '#ffd24a' : '#d8d8d8', perfect ? 30 : 24);
     this.burst(BIN.x, BIN.y - 30, gem ? 0x3ef0ff : 0xffd24a, perfect ? 12 : 5);
     this.tweens.add({ targets: this.binC, scaleY: 0.9, duration: 60, yoyo: true });
-    beep(perfect ? 660 + Math.min(this.combo, 20) * 30 : 330, 0.07, 'square', 0.05);
+    this.snd('coin', () => beep(perfect ? 660 + Math.min(this.combo, 20) * 30 : 330, 0.07, 'square', 0.05),
+      { rate: perfect ? 1 + Math.min(this.combo, MAXCOMBO) * 0.03 : 0.8, volume: perfect ? 0.6 : 0.4 });
     this.updateCombo(cm);
     this.addCash(v);
     this.progressOrder(perfect, gem);
@@ -576,7 +648,7 @@ class Forge extends Phaser.Scene {
       S.stats.orders++;
       this.addCash(r);
       this.bigText('ORDER COMPLETE!\n+$' + fmt(r), '#7dff8a');
-      [784, 988, 1175].forEach((f, i) => this.time.delayedCall(i * 90, () => beep(f, 0.12, 'square', 0.05)));
+      this.snd('order', () => [784, 988, 1175].forEach((f, i) => this.time.delayedCall(i * 90, () => beep(f, 0.12, 'square', 0.05))));
       this.burst(this.orderCard.x, this.orderCard.y, 0x7dff8a, 20);
       this.newOrder();
     }
@@ -595,7 +667,7 @@ class Forge extends Phaser.Scene {
   levelUp() {
     S.level++; S.levelEarned = 0;
     this.cameras.main.flash(300, 255, 200, 80);
-    [523, 659, 784].forEach((f, i) => this.time.delayedCall(i * 110, () => beep(f, 0.15, 'square', 0.05)));
+    this.snd('levelup', () => [523, 659, 784].forEach((f, i) => this.time.delayedCall(i * 110, () => beep(f, 0.15, 'square', 0.05))));
     if (S.level >= MAX_LV) {
       this.bigText(L.name + '\nMASTERED!', '#ffd24a');
       if (S.mastered <= S.forge) {
@@ -635,7 +707,7 @@ class Forge extends Phaser.Scene {
     this.applyLocks(); this.newOrder();
     this.cameras.main.flash(500, 120, 240, 255);
     this.bigText('REFORGED!\n★ ' + S.stars + '  (+' + S.stars * 10 + '%)', '#9ff6ff');
-    beep(392, 0.2, 'sine', 0.06); this.time.delayedCall(150, () => beep(784, 0.3, 'sine', 0.06));
+    this.snd('reforge', () => { beep(392, 0.2, 'sine', 0.06); this.time.delayedCall(150, () => beep(784, 0.3, 'sine', 0.06)); });
     this.refreshHUD(); save();
   }
 
@@ -657,7 +729,7 @@ class Forge extends Phaser.Scene {
   // ---------- boost / rewarded ad ----------
   tryBoost() {
     if (boosted()) return;
-    if (Date.now() < S.boostReady) { beep(110, 0.08, 'triangle', 0.04); return; }
+    if (Date.now() < S.boostReady) { this.snd('error', () => beep(110, 0.08, 'triangle', 0.04)); return; }
     this.showRewarded(() => {
       S.boostEnd = Date.now() + 60000; S.boostReady = S.boostEnd + 120000;
       this.bigText('2× CASH FOR 60s!', '#ff7ae0'); save(); this.tick();
@@ -727,7 +799,7 @@ class Forge extends Phaser.Scene {
     const c = this.add.container(W / 2, 330).setDepth(60).setAlpha(0);
     const t = this.add.text(0, 0, msg, { fontFamily: FONT, fontSize: '20px', color: '#2a1200' }).setOrigin(0.5);
     c.add([this.add.rectangle(0, 0, t.width + 40, 52, 0xffd24a).setStrokeStyle(3, 0xffffff), t]);
-    [880, 1320].forEach((f, i) => this.time.delayedCall(i * 100, () => beep(f, 0.12, 'sine', 0.05)));
+    this.snd('order', () => [880, 1320].forEach((f, i) => this.time.delayedCall(i * 100, () => beep(f, 0.12, 'sine', 0.05))), { rate: 1.25 });
     this.tweens.add({ targets: c, alpha: 1, y: 300, duration: 200 });
     this.tweens.add({ targets: c, alpha: 0, delay: 2000, duration: 300, onComplete: () => {
       c.destroy(); this.toasting = false; const n = this.toastQ.shift(); if (n) this.toast(n);
@@ -744,11 +816,11 @@ class Forge extends Phaser.Scene {
   // ---------- UI ----------
   buy(u, c) {
     const cost = upgCost(u);
-    if (S.cash < cost) { this.tweens.add({ targets: c, x: c.x + 6, duration: 40, yoyo: true, repeat: 2 }); beep(110, 0.08, 'triangle', 0.04); return; }
+    if (S.cash < cost) { this.tweens.add({ targets: c, x: c.x + 6, duration: 40, yoyo: true, repeat: 2 }); this.snd('error', () => beep(110, 0.08, 'triangle', 0.04)); return; }
     S.cash -= cost; S.upg[u.id]++; S.stats.upgrades++;
     this.tweens.add({ targets: c, scale: 1.08, duration: 70, yoyo: true });
     this.burst(c.x, c.y - 40, 0x7dff8a, 10);
-    beep(700, 0.06, 'square', 0.05); this.time.delayedCall(60, () => beep(1000, 0.08, 'square', 0.05));
+    this.snd('click', () => { beep(700, 0.06, 'square', 0.05); this.time.delayedCall(60, () => beep(1000, 0.08, 'square', 0.05)); }, { rate: 1.2 });
     this.refreshHUD(); save();
   }
 
@@ -814,7 +886,7 @@ class Forge extends Phaser.Scene {
       const bx = W / 2 + (i - (buttons.length - 1) / 2) * 260;
       const r = this.add.rectangle(bx, by, 240, 80, bt.color || 0x3a7a2a).setStrokeStyle(3, 0xffffff);
       const tx = this.add.text(bx, by, bt.label, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', align: 'center' }).setOrigin(0.5);
-      r.setInteractive({ useHandCursor: true }).on('pointerdown', () => { beep(600, 0.06, 'square', 0.04); close(); if (bt.cb) bt.cb(); });
+      r.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.snd('click', () => beep(600, 0.06, 'square', 0.04)); close(); if (bt.cb) bt.cb(); });
       c.add([r, tx]);
     });
     c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 150 });
@@ -835,7 +907,7 @@ class Forge extends Phaser.Scene {
   burst(x, y, color, n, up) {
     const e = this.add.particles(x, y, 'spark', {
       speed: { min: 80, max: 260 }, angle: up ? { min: 240, max: 300 } : { min: 200, max: 340 },
-      lifespan: 420, gravityY: 600, scale: { start: 1.2, end: 0 }, tint: color, emitting: false
+      lifespan: 420, gravityY: 600, scale: { start: 1.2 / texScale('spark'), end: 0 }, tint: color, emitting: false
     }).setDepth(9);
     e.explode(n); this.time.delayedCall(700, () => e.destroy());
   }
@@ -849,6 +921,7 @@ class Forge extends Phaser.Scene {
 let started = false;
 const start = () => { if (started) return; started = true; new Phaser.Game({
   type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#1a1210',
+  pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [Forge],
 }); };

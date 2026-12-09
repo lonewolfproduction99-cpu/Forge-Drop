@@ -36,6 +36,7 @@ Progression and retention:
 
 ## Where things are in index.html
 
+- `ASSETS`: image/audio paths under `assets/` (see `assets/README.md`). `preload()` tries each; `FROM_FILE` holds the ones that loaded. `makeTextures()` only generates what's missing, `texScale(key)` gives ×3 for file art, and `this.snd(key, fallback)` plays a file or runs the `beep()` fallback.
 - Top constants: `MAX_LV`, `REFORGE_LV`, `FORGES` (layouts), `KIND` (machine look/sound/speed), `UPG`, `ACH`.
 - Tuning functions: `pourInterval`, `cycleFor`, `baseValue`, `beltSpeed`, `upgCost`, `levelGoal`, `starsOnReforge`.
 - Scene: `create` → build functions (`buildSmelter`, `buildStation`, `buildQuench`, `buildBin`, `buildHUD`, `buildOrderCard`, `buildActionButtons`, `buildPanel`); `update` moves items; `impact` applies machine effects; `cashOut`, orders, `levelUp`, `reforge`, `tryNextForge`, `showRewarded` (ad stub), `dailyReward`, `offlineEarnings`, `checkAch`, `modal`, juice helpers.
