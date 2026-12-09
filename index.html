@@ -154,33 +154,33 @@ function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
 }
 
 // ---------- real assets (optional) ----------
-// Drop a file at its path and the game uses it on next load. Anything missing falls back
-// to the generated texture or the beep() synth, so the game always runs.
-// Images: drawn at in-game size ÷ 3, so scale: 3. Item sprites should be light gray (they're tinted per metal state).
-// Audio: Phaser picks the first format the browser can play, so ship .ogg plus .mp3 for older iOS.
+// null = not in yet: nothing is requested and the generated texture or beep() synth is used.
+// To add one, put the file at its path and replace null. See assets/README.md and CREDITS.md.
+// Images: item sprites are light gray (tinted per metal state). scale = in-game size ÷ file size.
+// Audio: assets/audio/sfx/<key>.ogg + .mp3 (Phaser picks the first format the browser can play).
 const ASSETS = {
   images: {
-    blob:  { file: 'assets/art/items/blob.png',     scale: 3 },
-    slab:  { file: 'assets/art/items/slab.png',     scale: 3 },
-    ingot: { file: 'assets/art/items/ingot.png',    scale: 3 },
-    gem:   { file: 'assets/art/items/gem.png',      scale: 3 },
-    spark: { file: 'assets/art/fx/spark.png',       scale: 3 },
-    belt:  { file: 'assets/art/machines/belt.png',  scale: 3 },
+    blob:  null,                                                  // to draw: molten blob
+    slab:  { file: 'assets/art/items/slab.png',     scale: 3 },  // kanmandev Blacksmith (white bar)
+    ingot: { file: 'assets/art/items/ingot.png',    scale: 2 },  // AntumDeluge CC0 ingot (7Soul1 silver)
+    gem:   { file: 'assets/art/items/gem.png',      scale: 2 },  // greatdocbrown CC0, made gray
+    spark: null,
+    belt:  { file: 'assets/art/machines/belt.png',  scale: 2, frame: 16 },  // VinnNo.0 CC0, 8 frames
   },
   sfx: {
-    pour:    0.5,  // smelter pour + smelter tap
-    hammer:  0.8,  // hammer + fold hammer hit
-    press:   0.8,  // stamp press + engraver hit
-    gem:     0.6,  // gem setter hit
-    miss:    0.4,  // machine strikes nothing
-    quench:  0.5,  // sizzle
-    tap:     0.5,  // tap glowing metal
-    coin:    0.6,  // cash-out (pitch rises with perfect streak)
-    levelup: 0.7,  // forge level up
-    order:   0.7,  // order complete, trophy
-    reforge: 0.7,
-    click:   0.5,  // UI buttons, buying upgrades
-    error:   0.5,  // can't afford / not ready
+    pour:    null,  // smelter pour + smelter tap
+    hammer:  0.7,   // hammer + fold hammer hit
+    press:   0.8,   // stamp press + engraver hit
+    gem:     0.5,   // gem setter hit
+    miss:    0.35,  // machine strikes nothing
+    quench:  0.6,   // sizzle
+    tap:     0.45,  // tap glowing metal
+    coin:    0.5,   // cash-out (pitch rises with perfect streak)
+    levelup: 0.6,   // forge level up
+    order:   0.6,   // order complete, trophy
+    reforge: 0.6,
+    click:   null,  // UI buttons, buying upgrades (Kenney Interface Sounds)
+    error:   null,  // can't afford / not ready
   },
   music: { file: 'music', vol: 0.35 },
 };
@@ -205,8 +205,14 @@ class Forge extends Phaser.Scene {
   preload() {
     this.load.on('filecomplete', key => FROM_FILE.add(key));
     this.load.on('loaderror', file => FAILED.add(file.key));
-    for (const [k, a] of Object.entries(ASSETS.images)) if (!FAILED.has(k) && !FROM_FILE.has(k)) this.load.image(k, a.file);
-    for (const k of [...Object.keys(ASSETS.sfx), 'music']) if (!FAILED.has(k) && !FROM_FILE.has(k)) this.load.audio(k, audioFiles(k));
+    const want = k => !FAILED.has(k) && !FROM_FILE.has(k);
+    for (const [k, a] of Object.entries(ASSETS.images)) {
+      if (!a || !want(k)) continue;
+      if (a.frame) this.load.spritesheet(k, a.file, { frameWidth: a.frame, frameHeight: a.frame });
+      else this.load.image(k, a.file);
+    }
+    for (const [k, v] of Object.entries(ASSETS.sfx)) if (v != null && want(k)) this.load.audio(k, audioFiles(k));
+    if (ASSETS.music && want('music')) this.load.audio('music', audioFiles('music'));
   }
 
   // Play a real sound if it loaded, otherwise run the synth fallback.
@@ -238,10 +244,11 @@ class Forge extends Phaser.Scene {
 
     this.beltSprites = L.belts.map(b => {
       const x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
-      const t = this.add.tileSprite(x + w / 2, b.y + 13, w, 26, 'belt').setDepth(3).setTileScale(texScale('belt'));
+      const bs = texScale('belt'), bh = FROM_FILE.has('belt') ? ASSETS.images.belt.frame * bs : 26;
+      const t = this.add.tileSprite(x + w / 2, b.y + bh / 2, w, bh, 'belt', 0).setDepth(3).setTileScale(bs);
       const r = this.add.graphics().setDepth(3);
-      r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + 13, 14); r.fillCircle(x + w, b.y + 13, 14);
-      r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + 13, 5); r.fillCircle(x + w, b.y + 13, 5);
+      r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + bh / 2, bh / 2 + 1); r.fillCircle(x + w, b.y + bh / 2, bh / 2 + 1);
+      r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + bh / 2, 5); r.fillCircle(x + w, b.y + bh / 2, 5);
       return t;
     });
 
@@ -464,7 +471,15 @@ class Forge extends Phaser.Scene {
     this.drawFill(time);
 
     const sp = beltSpeed();
-    this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
+    if (FROM_FILE.has('belt')) {
+      // Animated sheet: step frames instead of sliding, so the rollers turn in place (tread moves 1 art px per frame).
+      this.beltPhase = (this.beltPhase || 0) + sp * dt / texScale('belt');
+      const n = this.textures.get('belt').frameTotal - 1;
+      this.beltSprites.forEach((t, i) => {
+        const f = ((Math.floor(this.beltPhase) * L.belts[i].dir) % n + n) % n;
+        t.setFrame(f);
+      });
+    } else this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
 
     for (const st of this.stations) {
       if (st.locked) { st.bar.scaleX = 0; continue; }
