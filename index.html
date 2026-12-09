@@ -157,7 +157,7 @@ function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
 // null = not in yet: nothing is requested and the generated texture or beep() synth is used.
 // To add one, put the file at its path and replace null. See assets/README.md and CREDITS.md.
 // Images: item sprites are light gray (tinted per metal state). scale = in-game size ÷ file size.
-// Audio: assets/audio/sfx/<key>.ogg + .mp3 (Phaser picks the first format the browser can play).
+// Audio: assets/audio/sfx/<key>.mp3 (+ optional .ogg).
 const ASSETS = {
   images: {
     blob:  null,                                                  // to draw: molten blob
@@ -186,7 +186,8 @@ const ASSETS = {
 };
 const FROM_FILE = new Set(); // keys that loaded from a real file
 const FAILED = new Set();    // keys whose file is missing: don't re-request on scene restart
-const audioFiles = k => ['assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.ogg', 'assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.mp3'];
+// MP3 first: every current browser plays it, and some hosts only accept MP3/WAV. .ogg is a backup.
+const audioFiles = k => ['mp3', 'ogg'].map(e => 'assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.' + e);
 const texScale = k => (FROM_FILE.has(k) && ASSETS.images[k] ? ASSETS.images[k].scale : 1);
 
 const FONT = '"Pixelify Sans", Arial Black, Arial, sans-serif';
