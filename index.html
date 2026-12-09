@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Forge Drop</title>
+<meta name="claude:search" content="Forge Drop is a playable idle-clicker prototype in portrait. Molten metal pours from a smelter onto zig-zag conveyors past hammers, a quench tank, a gem setter, a stamp press and an engraver into a cash-out bin. Players time machine strikes, buy upgrades, fill orders, claim daily rewards, earn trophies, reforge for stars and master three forges with different layouts. It resembles idle merge and coin-pusher arcade games.">
+<style>
+/* VOICE: smoky blacksmith workshop, chunky pixel-arcade juice
+   IDEA: a vertical forge line, molten to minted
+   PICTURE: the game canvas fills the screen
+   COLOUR and TYPE: per-forge palettes (iron, copper, starmetal); Pixelify Sans
+   LAYOUT: portrait 720x1280 scaled to fit */
+html,body{margin:0;height:100%;background:#120c0a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{width:100%;height:100%}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:#ffcf8a;font:700 20px Arial,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="load">Heating the forge…</div>
+<div id="game"></div>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>
+{
+const W = 720, H = 1280;
+const MAX_LV = 8, REFORGE_LV = 5, MAXCOMBO = 20;
+const SMELT = { x: 110, y: 250 };
+const BIN = { x: 650, y: 1020 };
+
+// ---------- forge layouts ----------
+const STD_BELTS = [
+  { y: 410, x0: 100, x1: 640, dir: 1 },
+  { y: 670, x0: 640, x1: 80, dir: -1 },
+  { y: 930, x0: 80, x1: 640, dir: 1 },
+];
+const FORGES = [
+  { name: 'IRON WORKS', short: 'Iron Works', mult: 1, intro: 'Hammer, quench, gem, press.',
+    pal: { bg: 0x1a1210, brick: 0x241814, glow: 0xff6a10, accent: '#ffcf8a' },
+    belts: STD_BELTS, quench: [260, 420], combo: [580, 310],
+    stations: [
+      { kind: 'hammer', x: 340, belt: 0, gh: 212 },
+      { kind: 'gem', x: 170, belt: 1, gh: 150, unlock: 3 },
+      { kind: 'press', x: 480, belt: 2, gh: 180 },
+    ] },
+  { name: 'COPPER CANYON', short: 'Copper Canyon', mult: 12, intro: 'Adds the FOLD HAMMER: strike hot slabs again to fold them (×1.5). Shorter last belt.',
+    pal: { bg: 0x10161a, brick: 0x1b2a2c, glow: 0x2ad0b0, accent: '#9ff0d8' },
+    belts: [STD_BELTS[0], STD_BELTS[1], { y: 930, x0: 80, x1: 560, dir: 1 }], quench: [380, 540], combo: [520, 545],
+    stations: [
+      { kind: 'hammer', x: 280, belt: 0, gh: 212 },
+      { kind: 'fold', x: 500, belt: 0, gh: 120, unlock: 2 },
+      { kind: 'gem', x: 200, belt: 1, gh: 150, unlock: 3 },
+      { kind: 'press', x: 250, belt: 2, gh: 180 },
+    ] },
+  { name: 'STARMETAL FOUNDRY', short: 'Starmetal Foundry', mult: 150, intro: 'Fold hammer plus the ENGRAVER: stamp finished ingots again for ×1.5.',
+    pal: { bg: 0x140f1e, brick: 0x221a32, glow: 0xa05aff, accent: '#d8b8ff' },
+    belts: STD_BELTS, quench: [500, 620], combo: [560, 545],
+    stations: [
+      { kind: 'hammer', x: 280, belt: 0, gh: 212 },
+      { kind: 'fold', x: 490, belt: 0, gh: 120, unlock: 2 },
+      { kind: 'gem', x: 330, belt: 1, gh: 150, unlock: 3 },
+      { kind: 'press', x: 250, belt: 2, gh: 180 },
+      { kind: 'engrave', x: 490, belt: 2, gh: 160, unlock: 4 },
+    ] },
+];
+const KIND = {
+  hammer:  { name: 'HAMMER',      bar: 0xff8a2a, fx: 0xffa040, txt: 'SHAPED ×2',     col: '#ffb060', snd: 140,  speed: 1 },
+  fold:    { name: 'FOLD HAMMER', bar: 0x6ad0ff, fx: 0x9fe0ff, txt: 'FOLDED ×1.5',   col: '#9fe0ff', snd: 180,  speed: 1.1 },
+  gem:     { name: 'GEM SETTER',  bar: 0x3ef0ff, fx: 0x3ef0ff, txt: 'GEM SET ×2',    col: '#9ff6ff', snd: 1200, speed: 1.35 },
+  press:   { name: 'STAMP PRESS', bar: 0xffd24a, fx: 0xffe08a, txt: 'STAMPED ×3',    col: '#ffe08a', snd: 330,  speed: 1.15 },
+  engrave: { name: 'ENGRAVER',    bar: 0xc07aff, fx: 0xd8b8ff, txt: 'ENGRAVED ×1.5', col: '#e0c8ff', snd: 520,  speed: 1.25 },
+};
+const UPG = [
+  { id: 'smelt',  name: 'SMELTER',     desc: 'Pour faster',   base: 8 },
+  { id: 'hammer', name: 'MACHINES',    desc: 'Strike faster', base: 20 },
+  { id: 'grade',  name: 'METAL GRADE', desc: 'Worth more',    base: 40 },
+  { id: 'belt',   name: 'CONVEYOR',    desc: 'Move faster',   base: 30 },
+];
+const ACH = [
+  ['first', 'First Ingot', 'Ship a gold ingot', s => s.ingots >= 1],
+  ['ing100', 'Foreman', 'Ship 100 gold ingots', s => s.ingots >= 100],
+  ['ing1k', 'Ingot Empire', 'Ship 1,000 gold ingots', s => s.ingots >= 1000],
+  ['c10', 'In the Zone', 'Hit a ×10 perfect streak', s => s.bestCombo >= 10],
+  ['c20', 'Flawless', 'Hit a ×20 perfect streak', s => s.bestCombo >= 20],
+  ['gem50', 'Jeweler', 'Ship 50 gem pieces', s => s.gems >= 50],
+  ['tap500', 'Busy Hands', 'Tap 500 times', s => s.taps >= 500],
+  ['ord10', 'Reliable Supplier', 'Complete 10 orders', s => s.orders >= 10],
+  ['upg25', 'Tinkerer', 'Buy 25 upgrades', s => s.upgrades >= 25],
+  ['ref1', 'Born Again', 'Reforge once', s => s.reforges >= 1],
+  ['f2', 'Copper Country', 'Reach Copper Canyon', () => S.forge >= 1],
+  ['f3', 'Starmetal', 'Reach Starmetal Foundry', () => S.forge >= 2],
+  ['cash1m', 'Millionaire', 'Hold $1M at once', () => S.cash >= 1e6],
+  ['day7', 'Regular', 'Reach a 7-day login streak', () => S.streak >= 7],
+];
+
+// ---------- save data ----------
+const KEY = 'forgedrop_v1';
+const freshUpg = () => ({ smelt: 0, hammer: 0, grade: 0, belt: 0 });
+const freshStats = () => ({ ingots: 0, gems: 0, taps: 0, bestCombo: 0, orders: 0, upgrades: 0, reforges: 0 });
+let S = { cash: 0, level: 1, levelEarned: 0, runEarned: 0, upg: freshUpg(), last: Date.now(), rate: 0,
+          stars: 0, boostEnd: 0, boostReady: 0, lastDay: '', streak: 0, order: null,
+          forge: 0, mastered: 0, stats: freshStats(), ach: [] };
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d) {
+      S = Object.assign(S, d);
+      S.upg = Object.assign(freshUpg(), d.upg || {});
+      S.stats = Object.assign(freshStats(), d.stats || {});
+      S.ach = Array.isArray(d.ach) ? d.ach : [];
+      S.forge = Math.min(S.forge || 0, FORGES.length - 1);
+    }
+  } catch (e) {}
+}
+function save() { try { S.last = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+
+// ---------- tuning ----------
+let L = FORGES[0];
+const pourInterval = () => Math.max(0.35, 2.2 * Math.pow(0.88, S.upg.smelt));
+const cycleFor     = k => Math.max(0.55, 2.4 * Math.pow(0.9, S.upg.hammer)) * KIND[k].speed;
+const bonusMult    = () => (1 + 0.1 * S.stars) * (1 + 0.25 * S.mastered) * (1 + 0.02 * S.ach.length);
+const baseValue    = () => (1 + 0.5 * S.upg.grade) * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
+const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
+const upgCost      = u => Math.floor(u.base * Math.pow(1.17, S.upg[u.id]) * L.mult);
+const levelGoal    = () => Math.floor(150 * Math.pow(3, S.level - 1) * L.mult);
+const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (2000 * L.mult)));
+const boosted      = () => Date.now() < S.boostEnd;
+const canNextForge = () => S.mastered > S.forge && S.forge < FORGES.length - 1;
+
+function fmt(n) {
+  if (n < 10) return n.toFixed(1).replace(/\.0$/, '');
+  if (n < 1000) return Math.floor(n) + '';
+  const u = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp']; let i = -1;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i];
+}
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+// ---------- tiny synth ----------
+let AC = null;
+function beep(freq, dur = 0.08, type = 'square', vol = 0.05) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
+  } catch (e) {}
+}
+
+const FONT = '"Pixelify Sans", Arial Black, Arial, sans-serif';
+const ITEM_LOOK = {
+  liquid: ['blob', 0xff7a1a, 1],
+  slab:   ['slab', 0xff9a3c, 1],
+  lump:   ['blob', 0x8a8f99, 0.9],
+  bar:    ['slab', 0xc9d2dc, 1],
+  ingot:  ['ingot', 0xffd24a, 1],
+  slug:   ['ingot', 0xb08a5a, 0.9],
+};
+
+class Forge extends Phaser.Scene {
+  constructor() { super('forge'); }
+
+  create() {
+    load();
+    L = FORGES[S.forge];
+    document.getElementById('load').style.display = 'none';
+    this.items = []; this.combo = 0; this.fill = 0; this.recent = []; this.taps = 0;
+    this.modalOpen = false; this.modalQ = []; this.toastQ = []; this.toasting = false;
+    this.boostPulse = null; this.forgePulse = null;
+    this.makeTextures();
+    this.drawBackground();
+    this.cameras.main.fadeIn(300, 0, 0, 0);
+
+    this.beltSprites = L.belts.map(b => {
+      const x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
+      const t = this.add.tileSprite(x + w / 2, b.y + 13, w, 26, 'belt').setDepth(3);
+      const r = this.add.graphics().setDepth(3);
+      r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + 13, 14); r.fillCircle(x + w, b.y + 13, 14);
+      r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + 13, 5); r.fillCircle(x + w, b.y + 13, 5);
+      return t;
+    });
+
+    this.buildSmelter();
+    this.buildQuench();
+    this.stations = L.stations.map(d => this.buildStation(d));
+    this.buildBin();
+    this.buildHUD();
+    this.buildOrderCard();
+    this.buildActionButtons();
+    this.buildPanel();
+    this.applyLocks();
+
+    if (S.stats.taps < 20) {
+      this.hint = this.add.text(480, 545, 'Tap machines to time strikes\nTap glowing metal: +25%', {
+        fontFamily: FONT, fontSize: '18px', color: L.pal.accent, align: 'center', fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(20);
+    }
+
+    if (!S.order) this.newOrder(); else this.refreshOrder();
+    this.time.addEvent({ delay: 5000, loop: true, callback: save });
+    this.time.addEvent({ delay: 500, loop: true, callback: () => this.tick() });
+    if (!window.__fdSaveHook) { window.__fdSaveHook = true; document.addEventListener('visibilitychange', save); }
+    this.offlineEarnings();
+    this.dailyReward();
+    this.refreshHUD();
+    this.tick();
+  }
+
+  makeTextures() {
+    if (this.textures.exists('blob')) return;
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xffffff, 1); g.fillCircle(18, 18, 18);
+    g.fillStyle(0x000000, 0.12); g.fillCircle(22, 24, 9); g.generateTexture('blob', 36, 36); g.clear();
+    g.fillStyle(0xffffff, 1); g.fillRoundedRect(0, 0, 52, 22, 6);
+    g.fillStyle(0x000000, 0.15); g.fillRect(4, 15, 44, 5); g.generateTexture('slab', 52, 22); g.clear();
+    g.fillStyle(0xffffff, 1); g.beginPath(); g.moveTo(8, 0); g.lineTo(46, 0); g.lineTo(54, 26); g.lineTo(0, 26); g.closePath(); g.fillPath();
+    g.fillStyle(0x000000, 0.18); g.fillRect(16, 9, 22, 4); g.generateTexture('ingot', 54, 26); g.clear();
+    g.fillStyle(0xffffff, 1); g.fillCircle(4, 4, 4); g.generateTexture('spark', 8, 8); g.clear();
+    g.fillStyle(0xffffff, 1); g.fillTriangle(7, 0, 14, 7, 7, 14); g.fillTriangle(7, 0, 0, 7, 7, 14);
+    g.fillStyle(0x000000, 0.2); g.fillTriangle(7, 7, 14, 7, 7, 14); g.generateTexture('gem', 14, 14); g.clear();
+    g.fillStyle(0x2b2b30, 1); g.fillRect(0, 0, 40, 26); g.fillStyle(0x3d3d44, 1); g.fillRect(0, 0, 20, 26);
+    g.fillStyle(0x111114, 1); g.fillRect(0, 0, 40, 3); g.fillRect(0, 23, 40, 3); g.generateTexture('belt', 40, 26);
+    g.destroy();
+  }
+
+  drawBackground() {
+    const bg = this.add.graphics();
+    bg.fillStyle(L.pal.bg, 1); bg.fillRect(0, 0, W, H);
+    bg.fillStyle(L.pal.brick, 1);
+    for (let y = 140; y < 1060; y += 40) {
+      const off = ((y / 40) % 2) * 30 - 30;
+      for (let x = off; x < W; x += 60) bg.fillRect(x + 2, y + 2, 56, 36);
+    }
+    const glow = this.add.circle(SMELT.x, SMELT.y, 160, L.pal.glow, 0.08);
+    this.tweens.add({ targets: glow, alpha: 0.16, duration: 900, yoyo: true, repeat: -1 });
+    this.cameras.main.setBackgroundColor(L.pal.bg);
+  }
+
+  buildSmelter() {
+    const { x, y } = SMELT;
+    const g = this.add.graphics().setDepth(2);
+    g.fillStyle(0x3a3a40); g.fillRect(x - 6, 130, 12, 50);
+    g.fillStyle(0x4a4a52); g.fillRoundedRect(x - 75, y - 70, 150, 122, 26);
+    g.fillStyle(0x1a1214); g.fillRect(x - 62, y - 57, 124, 99);
+    g.fillStyle(0x2a2a30); g.fillRect(x - 82, y - 80, 164, 16);
+    g.fillStyle(0x4a4a52); g.fillTriangle(x - 14, y + 50, x + 14, y + 50, x, y + 78);
+    this.smFill = this.add.graphics().setDepth(2);
+    this.add.text(x, y - 98, 'SMELTER', { fontFamily: FONT, fontSize: '20px', color: L.pal.accent }).setOrigin(0.5).setDepth(2);
+    const z = this.add.zone(x, y - 5, 180, 170).setInteractive({ useHandCursor: true });
+    z.on('pointerdown', () => {
+      this.fill = Math.min(1, this.fill + 0.2);
+      this.burst(x, y - 50, 0xff8a2a, 5, true);
+      beep(180 + this.fill * 200, 0.05, 'sine', 0.04);
+      this.tapped();
+    });
+  }
+
+  buildStation(d) {
+    const { kind, x, gh } = d, K = KIND[kind];
+    const by = L.belts[d.belt].y;
+    const g = this.add.graphics().setDepth(2);
+    g.fillStyle(0x3a3a42); g.fillRect(x - 80, by - gh, 12, gh); g.fillRect(x + 68, by - gh, 12, gh);
+    g.fillRect(x - 86, by - gh - 12, 172, 16);
+    const label = this.add.text(x, by - gh - 32, K.name, { fontFamily: FONT, fontSize: '20px', color: K.col, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(8);
+    this.add.rectangle(x, by - gh - 4, 140, 7, 0x111111).setDepth(3);
+    const bar = this.add.rectangle(x - 70, by - gh - 4, 140, 7, K.bar).setOrigin(0, 0.5).setDepth(3);
+    const rest = by - Math.min(150, gh - 25), hl = Math.max(40, gh - 100);
+    const c = this.add.container(x, rest).setDepth(7);
+    let slamY = by - 60;
+    if (kind === 'hammer' || kind === 'fold') {
+      c.add(this.add.rectangle(0, -hl / 2, 14, hl, 0x7a4e2c));
+      c.add(this.add.rectangle(0, 20, 100, 40, kind === 'fold' ? 0x3a5a7a : 0x55555e));
+      c.add(this.add.rectangle(0, 4, 100, 8, kind === 'fold' ? 0x6ad0ff : 0x7a7a84));
+    } else if (kind === 'press' || kind === 'engrave') {
+      c.add(this.add.rectangle(0, -hl / 2, 26, hl, 0x8a8a94));
+      c.add(this.add.rectangle(0, 15, 110, 30, kind === 'engrave' ? 0x4a2a6a : 0x6a5a3a));
+      c.add(this.add.rectangle(0, 28, 90, 6, K.bar));
+      slamY = by - 53;
+    } else {
+      c.add(this.add.rectangle(0, -14, 76, 40, 0x2a5a6a).setStrokeStyle(3, 0x3ef0ff));
+      c.add(this.add.triangle(0, 14, -16, 0, 16, 0, 0, 18, 0x3ef0ff));
+      c.add(this.add.image(-14, -14, 'gem').setTint(0x3ef0ff));
+      c.add(this.add.image(14, -14, 'gem').setTint(0xff5ad8));
+    }
+    const lockTxt = this.add.text(x, by - 70, 'UNLOCKS\nAT LV ' + (d.unlock || 1), { fontFamily: FONT, fontSize: '18px', color: '#ffffff', align: 'center', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(8).setVisible(false);
+    const st = { kind, x, belt: d.belt, unlock: d.unlock || 1, c, bar, rest, slamY, timer: 0, busy: false, locked: false, g, label, lockTxt };
+    const z = this.add.zone(x, by - gh / 2 - 20, 180, gh + 10).setInteractive({ useHandCursor: true });
+    z.on('pointerdown', () => { if (!st.locked) { this.strike(st, true); this.tapped(); } });
+    return st;
+  }
+
+  applyLocks() {
+    for (const st of this.stations) {
+      const was = st.locked;
+      st.locked = S.level < st.unlock;
+      const a = st.locked ? 0.3 : 1;
+      st.c.setAlpha(a); st.g.setAlpha(a); st.label.setAlpha(a); st.bar.setAlpha(a);
+      st.lockTxt.setVisible(st.locked);
+      if (was && !st.locked) {
+        this.burst(st.x, L.belts[st.belt].y - 100, KIND[st.kind].fx, 24);
+        this.modal('NEW MACHINE!', KIND[st.kind].name + ' unlocked.\n' + this.kindHelp(st.kind) + '\nTap it to time the strike.', [{ label: 'NICE!' }]);
+      }
+    }
+  }
+
+  kindHelp(k) {
+    return { gem: 'Drops gems into cooled metal: ×2.', fold: 'Strikes hot slabs again to fold them: ×1.5.', engrave: 'Engraves finished ingots: ×1.5.', hammer: '', press: '' }[k];
+  }
+
+  buildQuench() {
+    const by = L.belts[1].y, [q0, q1] = L.quench;
+    this.quenchX = (q0 + q1) / 2;
+    const g = this.add.graphics().setDepth(2);
+    g.fillStyle(0x1c2e44); g.fillRect(q0 - 8, by - 34, q1 - q0 + 16, 90);
+    this.add.rectangle(this.quenchX, by - 4, q1 - q0, 56, 0x3a8ad0, 0.45).setDepth(6);
+    this.add.text(this.quenchX, by - 60, 'QUENCH', { fontFamily: FONT, fontSize: '20px', color: '#9fd0ff' }).setOrigin(0.5).setDepth(2);
+  }
+
+  buildBin() {
+    this.binC = this.add.container(BIN.x, BIN.y).setDepth(8);
+    const g = this.add.graphics();
+    g.fillStyle(0x5a4a2a); g.fillRect(-60, -35, 120, 70);
+    g.fillStyle(0x2a1f10); g.fillRect(-52, -35, 104, 14);
+    g.fillStyle(0xffd24a); g.fillRect(-60, -35, 120, 5);
+    this.binC.add(g);
+    this.binC.add(this.add.text(0, 10, 'CASH OUT', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' }).setOrigin(0.5));
+  }
+
+  buildHUD() {
+    this.cashText = this.add.text(W / 2, 46, '', { fontFamily: FONT, fontSize: '52px', color: '#ffd24a', stroke: '#2a1200', strokeThickness: 8 }).setOrigin(0.5).setDepth(20);
+    this.lvlText = this.add.text(W / 2, 96, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '20px', color: L.pal.accent }).setOrigin(0.5).setDepth(20);
+    this.add.rectangle(W / 2, 124, 500, 14, 0x2a1a10).setDepth(20);
+    this.goalBar = this.add.rectangle(W / 2 - 250, 124, 500, 14, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
+    this.starText = this.add.text(16, 14, '', { fontFamily: FONT, fontSize: '18px', color: '#9ff6ff' }).setDepth(20);
+    this.trophyBtn = this.add.text(16, 42, '', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a', backgroundColor: '#3a2414', padding: { x: 8, y: 6 } })
+      .setDepth(20).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.showTrophies());
+    this.rateText = this.add.text(W - 16, 14, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '20px', color: '#d8c0a0' }).setOrigin(1, 0).setDepth(20);
+    this.boostTag = this.add.text(W - 16, 42, '', { fontFamily: FONT, fontSize: '18px', color: '#ff7ae0' }).setOrigin(1, 0).setDepth(20);
+    this.comboText = this.add.text(L.combo[0], L.combo[1], '', { fontFamily: FONT, fontSize: '26px', color: '#ffd24a', align: 'center', stroke: '#2a1200', strokeThickness: 6 }).setOrigin(0.5).setDepth(20);
+  }
+
+  buildOrderCard() {
+    const c = this.add.container(580, 188).setDepth(19);
+    const bg = this.add.rectangle(0, 0, 250, 104, 0x3a2414).setStrokeStyle(3, 0xffd24a);
+    const title = this.add.text(-112, -44, 'ORDER', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' });
+    this.orderDesc = this.add.text(-112, -22, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '16px', color: '#f0e0c8', wordWrap: { width: 225 } });
+    const barBg = this.add.rectangle(-112, 20, 224, 12, 0x1a0f08).setOrigin(0, 0.5);
+    this.orderBar = this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
+    this.orderReward = this.add.text(-112, 30, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '15px', color: '#7dff8a' });
+    c.add([bg, title, this.orderDesc, barBg, this.orderBar, this.orderReward]);
+    this.orderCard = c;
+  }
+
+  buildActionButtons() {
+    const mk = (x, color, cb) => {
+      const c = this.add.container(x, 1018).setDepth(19);
+      const bg = this.add.rectangle(0, 0, 180, 66, color).setStrokeStyle(3, 0xffffff);
+      const t = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#ffffff', align: 'center' }).setOrigin(0.5);
+      c.add([bg, t]);
+      bg.setInteractive({ useHandCursor: true }).on('pointerdown', cb);
+      return { c, bg, t };
+    };
+    this.boostBtn = mk(100, 0x7a2a8a, () => this.tryBoost());
+    this.reforgeBtn = mk(290, 0x1f5a6a, () => this.tryReforge());
+    this.forgeBtn = mk(480, 0x8a4a1a, () => this.tryNextForge());
+  }
+
+  buildPanel() {
+    this.add.rectangle(W / 2, 1172, W, 216, 0x0e0908).setDepth(10);
+    this.btns = UPG.map((u, i) => {
+      const c = this.add.container(12 + i * 176 + 84, 1172).setDepth(11);
+      const bg = this.add.rectangle(0, 0, 168, 188, 0x3a2a1a).setStrokeStyle(3, 0x6a4a2a);
+      const name = this.add.text(0, -66, u.name, { fontFamily: FONT, fontSize: '17px', color: L.pal.accent }).setOrigin(0.5);
+      const desc = this.add.text(0, -36, u.desc, { fontFamily: FONT, fontSize: '16px', color: '#c8b090' }).setOrigin(0.5);
+      const lvl = this.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '18px', color: '#ffffff' }).setOrigin(0.5);
+      const cost = this.add.text(0, 50, '', { fontFamily: FONT, fontSize: '26px', color: '#7dff8a' }).setOrigin(0.5);
+      c.add([bg, name, desc, lvl, cost]);
+      bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(u, c));
+      return { u, c, bg, lvl, cost };
+    });
+  }
+
+  // ---------- main loop ----------
+  update(time, delta) {
+    const dt = Math.min(delta / 1000, 0.1);
+    this.fill += dt / pourInterval();
+    if (this.fill >= 1) { this.fill -= 1; this.pour(); }
+    this.drawFill(time);
+
+    const sp = beltSpeed();
+    this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
+
+    for (const st of this.stations) {
+      if (st.locked) { st.bar.scaleX = 0; continue; }
+      const cyc = cycleFor(st.kind);
+      if (!st.busy) { st.timer += dt; if (st.timer >= cyc) this.strike(st, false); }
+      st.bar.scaleX = Math.min(1, st.timer / cyc);
+    }
+
+    for (const it of this.items.slice()) {
+      if (it.mode === 'belt') {
+        const b = L.belts[it.belt];
+        const prevX = it.x;
+        it.x += sp * dt * b.dir;
+        it.y = b.y - this.halfH(it);
+        if (it.belt === 1 && prevX > this.quenchX && it.x <= this.quenchX) this.quench(it);
+        if ((b.dir > 0 && it.x >= b.x1) || (b.dir < 0 && it.x <= b.x1)) { it.x = b.x1; this.dropNext(it); }
+      }
+      if (it.gemSprite) it.gemSprite.setPosition(it.x, it.y - 2);
+    }
+  }
+
+  drawFill(time) {
+    const { x, y } = SMELT, f = this.smFill, h = 95 * this.fill;
+    f.clear();
+    f.fillStyle(0xff6a10, 1); f.fillRect(x - 60, y + 40 - h, 120, h);
+    if (h > 4) {
+      f.fillStyle(0xffc060, 0.9); f.fillRect(x - 60, y + 40 - h, 120, 5);
+      f.fillStyle(0xffe0a0, 0.8);
+      for (let i = 0; i < 3; i++) {
+        const bx = x - 40 + i * 40 + Math.sin(time / 200 + i) * 8;
+        f.fillCircle(bx, y + 40 - h + 8 + ((time / 8 + i * 30) % Math.max(10, h - 10)), 3);
+      }
+    }
+  }
+
+  halfH(it) { return it.height * it.baseScale / 2; }
+
+  setItemState(it, st) {
+    const v = ITEM_LOOK[st];
+    it.state = st; it.setTexture(v[0]); it.setTint(v[1]); it.baseScale = v[2]; it.setScale(v[2]);
+    if (it.input) it.input.hitArea.setTo(it.width / 2, it.height / 2, 30);
+  }
+
+  pour() {
+    const sp = this.add.sprite(SMELT.x, SMELT.y + 80, 'blob').setDepth(5);
+    sp.belt = 0; sp.taps = 0; sp.mult = 1; sp.mode = 'fall'; sp.gem = false; sp.folded = false; sp.engraved = false;
+    sp.setInteractive(new Phaser.Geom.Circle(18, 18, 30), Phaser.Geom.Circle.Contains);
+    this.setItemState(sp, 'liquid');
+    sp.on('pointerdown', () => this.tapItem(sp));
+    this.items.push(sp);
+    const stream = this.add.rectangle(SMELT.x, SMELT.y + 70, 10, 70, 0xff8a2a).setOrigin(0.5, 0).setDepth(4);
+    this.tweens.add({ targets: stream, scaleY: 0, alpha: 0, duration: 260, onComplete: () => stream.destroy() });
+    this.tweens.add({ targets: sp, y: L.belts[0].y - 18, duration: 200, ease: 'Quad.easeIn',
+      onComplete: () => { if (sp.active) { sp.mode = 'belt'; this.burst(sp.x, L.belts[0].y - 6, 0xff7a1a, 5); } } });
+    beep(220, 0.06, 'sine', 0.03);
+  }
+
+  dropNext(it) {
+    it.mode = 'fall';
+    if (it.belt < L.belts.length - 1) {
+      it.belt++;
+      this.tweens.add({ targets: it, y: L.belts[it.belt].y - this.halfH(it), duration: 300, ease: 'Quad.easeIn',
+        onComplete: () => { if (it.active) it.mode = 'belt'; } });
+    } else {
+      this.tweens.add({ targets: it, x: BIN.x, y: BIN.y - 10, duration: 300, ease: 'Quad.easeIn', onComplete: () => this.cashOut(it) });
+    }
+  }
+
+  strike(st, manual) {
+    if (st.busy) return;
+    st.busy = true; st.timer = 0;
+    this.tweens.add({ targets: st.c, y: st.slamY, duration: manual ? 60 : 90, ease: 'Quad.easeIn', onComplete: () => {
+      this.impact(st);
+      this.tweens.add({ targets: st.c, y: st.rest, duration: 220, ease: 'Quad.easeOut', onComplete: () => { st.busy = false; } });
+    } });
+  }
+
+  impact(st) {
+    const b = L.belts[st.belt], K = KIND[st.kind]; let hit = 0;
+    for (const it of this.items) {
+      if (it.mode !== 'belt' || it.belt !== st.belt || Math.abs(it.x - st.x) > 46) continue;
+      if (st.kind === 'hammer' && it.state === 'liquid') { it.mult *= 2; this.setItemState(it, 'slab'); hit++; }
+      else if (st.kind === 'fold' && it.state === 'slab' && !it.folded) { it.folded = true; it.mult *= 1.5; it.setTint(0xffd070); hit++; }
+      else if (st.kind === 'press' && it.state === 'bar') { it.mult *= 3; this.setItemState(it, 'ingot'); hit++; }
+      else if (st.kind === 'press' && it.state === 'lump') { it.mult *= 2; this.setItemState(it, 'slug'); hit++; }
+      else if (st.kind === 'engrave' && (it.state === 'ingot' || it.state === 'slug') && !it.engraved) { it.engraved = true; it.mult *= 1.5; it.setTint(it.state === 'ingot' ? 0xfff2b0 : 0xd0a070); hit++; }
+      else if (st.kind === 'gem' && !it.gem && (it.state === 'bar' || it.state === 'lump')) {
+        it.gem = true; it.mult *= 2;
+        it.gemSprite = this.add.image(it.x, it.y, 'gem').setTint(Phaser.Utils.Array.GetRandom([0x3ef0ff, 0xff5ad8, 0x7dff8a])).setDepth(5.5);
+        hit++;
+      }
+    }
+    if (st.kind !== 'gem') this.cameras.main.shake(hit ? 90 : 50, hit ? 0.006 : 0.002);
+    this.burst(st.x, b.y - 10, K.fx, hit ? 14 : 4);
+    if (hit) { beep(K.snd, 0.1, st.kind === 'gem' ? 'sine' : 'square', 0.06); this.floatText(st.x, b.y - 70, K.txt, K.col, 22); }
+    else beep(90, 0.05, 'triangle', 0.03);
+  }
+
+  quench(it) {
+    if (it.state === 'liquid') this.setItemState(it, 'lump');
+    else if (it.state === 'slab') { it.mult *= 1.5; this.setItemState(it, 'bar'); this.floatText(it.x, L.belts[1].y - 50, 'TEMPERED ×1.5', '#9fd0ff', 18); }
+    const e = this.add.particles(it.x, L.belts[1].y - 20, 'spark', {
+      speed: { min: 30, max: 90 }, angle: { min: 250, max: 290 }, lifespan: 700, gravityY: -80,
+      scale: { start: 2, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xdde6ee, emitting: false
+    }).setDepth(9);
+    e.explode(10); this.time.delayedCall(900, () => e.destroy());
+    beep(900, 0.12, 'sawtooth', 0.012);
+  }
+
+  tapItem(it) {
+    this.tapped();
+    if (it.taps >= 3) { this.burst(it.x, it.y, 0x888888, 3); return; }
+    it.taps++; it.mult *= 1.25;
+    this.burst(it.x, it.y, 0xfff0c0, 6);
+    this.floatText(it.x, it.y - 30, it.taps === 3 ? 'MAX!' : '+25%', '#fff0c0', 18);
+    this.tweens.add({ targets: it, scaleX: it.baseScale * 1.35, scaleY: it.baseScale * 0.7, duration: 60, yoyo: true });
+    beep(500 + it.taps * 120, 0.05, 'square', 0.035);
+  }
+
+  removeItem(it) {
+    const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1);
+    this.tweens.killTweensOf(it);
+    if (it.gemSprite) it.gemSprite.destroy();
+    it.destroy();
+  }
+
+  cashOut(it) {
+    if (!it.active) return;
+    const perfect = it.state === 'ingot', gem = it.gem;
+    this.combo = perfect ? this.combo + 1 : 0;
+    if (perfect) S.stats.ingots++;
+    if (gem) S.stats.gems++;
+    S.stats.bestCombo = Math.max(S.stats.bestCombo, this.combo);
+    const cm = 1 + 0.1 * Math.min(this.combo, MAXCOMBO);
+    const v = baseValue() * it.mult * cm * (boosted() ? 2 : 1);
+    this.removeItem(it);
+    this.floatText(BIN.x - 30, BIN.y - 50, '+$' + fmt(v), gem ? '#9ff6ff' : perfect ? '#ffd24a' : '#d8d8d8', perfect ? 30 : 24);
+    this.burst(BIN.x, BIN.y - 30, gem ? 0x3ef0ff : 0xffd24a, perfect ? 12 : 5);
+    this.tweens.add({ targets: this.binC, scaleY: 0.9, duration: 60, yoyo: true });
+    beep(perfect ? 660 + Math.min(this.combo, 20) * 30 : 330, 0.07, 'square', 0.05);
+    this.updateCombo(cm);
+    this.addCash(v);
+    this.progressOrder(perfect, gem);
+  }
+
+  updateCombo(cm) {
+    if (this.combo > 1) {
+      this.comboText.setText('PERFECT ×' + this.combo + '\ncash ×' + cm.toFixed(1));
+      this.comboText.setScale(1.25);
+      this.tweens.add({ targets: this.comboText, scale: 1, duration: 150 });
+    } else this.comboText.setText('');
+  }
+
+  addCash(v) {
+    S.cash += v; S.levelEarned += v; S.runEarned += v;
+    this.recent.push([this.time.now, v]);
+    if (S.level < MAX_LV && S.levelEarned >= levelGoal()) this.levelUp();
+    this.refreshHUD();
+  }
+
+  // ---------- orders ----------
+  newOrder() {
+    const lv = S.level, opts = ['any', 'ingot', 'combo'];
+    if (lv >= 3) opts.push('gem', 'gem');
+    const type = Phaser.Utils.Array.GetRandom(opts);
+    const need = type === 'any' ? 15 + lv * 5 : type === 'ingot' ? 8 + lv * 3 : type === 'combo' ? Math.min(MAXCOMBO, 3 + lv) : 5 + lv * 2;
+    S.order = { type, need, have: 0, reward: Math.ceil(levelGoal() * 0.35) };
+    this.refreshOrder();
+  }
+
+  progressOrder(perfect, gem) {
+    const o = S.order; if (!o) return;
+    if (o.type === 'any') o.have++;
+    else if (o.type === 'ingot' && perfect) o.have++;
+    else if (o.type === 'gem' && gem) o.have++;
+    else if (o.type === 'combo') o.have = Math.max(o.have, this.combo);
+    if (o.have >= o.need) {
+      const r = o.reward;
+      S.stats.orders++;
+      this.addCash(r);
+      this.bigText('ORDER COMPLETE!\n+$' + fmt(r), '#7dff8a');
+      [784, 988, 1175].forEach((f, i) => this.time.delayedCall(i * 90, () => beep(f, 0.12, 'square', 0.05)));
+      this.burst(this.orderCard.x, this.orderCard.y, 0x7dff8a, 20);
+      this.newOrder();
+    }
+    this.refreshOrder();
+  }
+
+  refreshOrder() {
+    const o = S.order; if (!o || !this.orderDesc) return;
+    const d = { any: 'Ship ' + o.need + ' pieces', ingot: 'Ship ' + o.need + ' gold ingots', combo: 'Hit a ×' + o.need + ' perfect streak', gem: 'Ship ' + o.need + ' gem pieces' }[o.type];
+    this.orderDesc.setText(d + '  (' + Math.min(o.have, o.need) + '/' + o.need + ')');
+    this.orderBar.scaleX = Math.min(1, o.have / o.need);
+    this.orderReward.setText('Reward $' + fmt(o.reward));
+  }
+
+  // ---------- progression ----------
+  levelUp() {
+    S.level++; S.levelEarned = 0;
+    this.cameras.main.flash(300, 255, 200, 80);
+    [523, 659, 784].forEach((f, i) => this.time.delayedCall(i * 110, () => beep(f, 0.15, 'square', 0.05)));
+    if (S.level >= MAX_LV) {
+      this.bigText(L.name + '\nMASTERED!', '#ffd24a');
+      if (S.mastered <= S.forge) {
+        S.mastered = S.forge + 1;
+        const next = FORGES[S.forge + 1];
+        this.modal('FORGE MASTERED!', L.short + ' is maxed out.\nMastery bonus: +25% value in every forge, forever.' +
+          (next ? '\n\nNEW FORGE unlocked: ' + next.short + '!' : '\n\nEvery forge mastered. Keep reforging for stars!'),
+          next ? [{ label: 'LATER', color: 0x5a4a3a }, { label: 'GO THERE', color: 0x8a4a1a, cb: () => this.tryNextForge() }] : [{ label: 'LEGEND' }]);
+      }
+    } else this.bigText('FORGE LEVEL ' + S.level + '!\nMetal worth ×1.5', '#ffd24a');
+    this.applyLocks();
+    if (S.level === REFORGE_LV && S.stats.reforges === 0 && S.forge === 0) {
+      this.modal('REFORGE UNLOCKED', 'Reset this forge to earn Forge Stars.\nEvery star = +10% value, forever.', [{ label: 'GOT IT' }]);
+    }
+    save();
+  }
+
+  tryReforge() {
+    const gain = starsOnReforge();
+    if (S.level < REFORGE_LV || gain < 1) {
+      this.modal('REFORGE', 'Reach forge level ' + REFORGE_LV + ' to reforge.\nYou reset cash, level and upgrades\nbut earn Forge Stars: +10% value each.', [{ label: 'OK' }]);
+      return;
+    }
+    this.modal('REFORGE?', 'Reset cash, level and upgrades\nin ' + L.short + '.\nGain ' + gain + ' Forge Star' + (gain > 1 ? 's' : '') + ' (+' + gain * 10 + '% value forever).',
+      [{ label: 'NOT YET', color: 0x5a4a3a }, { label: 'REFORGE', color: 0x1f7a8a, cb: () => this.reforge(gain) }]);
+  }
+
+  resetRun() {
+    S.cash = 0; S.level = 1; S.levelEarned = 0; S.runEarned = 0; S.upg = freshUpg(); S.order = null;
+  }
+
+  reforge(gain) {
+    S.stars += gain; S.stats.reforges++;
+    this.resetRun();
+    this.items.slice().forEach(it => this.removeItem(it));
+    this.combo = 0; this.updateCombo(1); this.fill = 0;
+    this.applyLocks(); this.newOrder();
+    this.cameras.main.flash(500, 120, 240, 255);
+    this.bigText('REFORGED!\n★ ' + S.stars + '  (+' + S.stars * 10 + '%)', '#9ff6ff');
+    beep(392, 0.2, 'sine', 0.06); this.time.delayedCall(150, () => beep(784, 0.3, 'sine', 0.06));
+    this.refreshHUD(); save();
+  }
+
+  tryNextForge() {
+    const next = FORGES[S.forge + 1];
+    if (!next) { this.modal('ALL FORGES', 'You\'ve reached the final forge.\nMore forges coming soon!', [{ label: 'OK' }]); return; }
+    if (!canNextForge()) {
+      this.modal('NEW FORGE', 'Master ' + L.short + ' (reach LV ' + MAX_LV + ')\nto unlock ' + next.short + '.', [{ label: 'OK' }]);
+      return;
+    }
+    this.modal('MOVE TO\n' + next.name + '?', 'New layout. Metal worth ×' + next.mult + '.\n' + next.intro + '\n\nKeeps stars, trophies & mastery.\nResets cash, level & upgrades.',
+      [{ label: 'STAY', color: 0x5a4a3a }, { label: 'MOVE', color: 0x8a4a1a, cb: () => {
+        S.forge++; this.resetRun(); save();
+        this.cameras.main.fadeOut(400, 0, 0, 0);
+        this.time.delayedCall(420, () => this.scene.restart());
+      } }]);
+  }
+
+  // ---------- boost / rewarded ad ----------
+  tryBoost() {
+    if (boosted()) return;
+    if (Date.now() < S.boostReady) { beep(110, 0.08, 'triangle', 0.04); return; }
+    this.showRewarded(() => {
+      S.boostEnd = Date.now() + 60000; S.boostReady = S.boostEnd + 120000;
+      this.bigText('2× CASH FOR 60s!', '#ff7ae0'); save(); this.tick();
+    });
+  }
+
+  // On Playgama, swap the fallback for the Bridge SDK's rewarded ad (check event names in the SDK docs).
+  showRewarded(onReward) {
+    const b = window.bridge;
+    if (b && b.advertisement && typeof b.advertisement.showRewarded === 'function') {
+      try {
+        const h = state => {
+          if (state === 'rewarded') onReward();
+          if (state === 'closed' || state === 'failed') b.advertisement.off && b.advertisement.off('rewarded_state_changed', h);
+        };
+        b.advertisement.on('rewarded_state_changed', h);
+        b.advertisement.showRewarded();
+        return;
+      } catch (e) {}
+    }
+    this.modal('AD BREAK', '(Prototype: pretend a short ad plays here.)', [{ label: 'FINISH AD', color: 0x7a2a8a, cb: onReward }]);
+  }
+
+  // ---------- return hooks ----------
+  offlineEarnings() {
+    const away = (Date.now() - (S.last || Date.now())) / 1000;
+    if (away < 60 || !(S.rate > 0)) return;
+    const earn = S.rate * Math.min(away, 7200) * 0.25;
+    this.modal('WELCOME BACK', 'Your forge kept working for ' + mmss(Math.min(away, 7200)) + '\nand made $' + fmt(earn),
+      [{ label: 'COLLECT', cb: () => this.addCash(earn) },
+       { label: '2× (AD)', color: 0x7a2a8a, cb: () => this.showRewarded(() => this.addCash(earn * 2)) }]);
+  }
+
+  dailyReward() {
+    const today = dayStr(Date.now());
+    if (S.lastDay === today) return;
+    S.streak = S.lastDay === dayStr(Date.now() - 86400000) ? S.streak + 1 : 1;
+    S.lastDay = today;
+    const day = ((S.streak - 1) % 7) + 1;
+    const cash = Math.max(30 * L.mult, S.rate * 90) * day;
+    const star = day === 7;
+    this.modal('DAILY REWARD', 'Day ' + day + ' of 7 · streak ' + S.streak + '\n+$' + fmt(cash) + (star ? '  +1 Forge Star!' : '') + '\n\n\nCome back tomorrow for more!',
+      [{ label: 'CLAIM', cb: () => { this.addCash(cash); if (star) { S.stars++; this.refreshHUD(); } save(); } }],
+      c => {
+        for (let i = 1; i <= 7; i++) {
+          const x = W / 2 + (i - 4) * 70, y = 656;
+          c.add(this.add.circle(x, y, 26, i < day ? 0x4a8a3a : i === day ? 0xffd24a : 0x3a2a1a).setStrokeStyle(3, i === 7 ? 0x3ef0ff : 0x6a4a2a));
+          c.add(this.add.text(x, y, i === 7 ? '★' : String(i), { fontFamily: FONT, fontSize: '20px', color: i === day ? '#2a1200' : '#ffffff' }).setOrigin(0.5));
+        }
+      });
+    save();
+  }
+
+  // ---------- trophies ----------
+  checkAch() {
+    for (const [id, name, , test] of ACH) {
+      if (S.ach.includes(id) || !test(S.stats)) continue;
+      S.ach.push(id);
+      this.toast('TROPHY: ' + name + '  +2%');
+      save();
+    }
+  }
+
+  toast(msg) {
+    if (this.toasting) { this.toastQ.push(msg); return; }
+    this.toasting = true;
+    const c = this.add.container(W / 2, 330).setDepth(60).setAlpha(0);
+    const t = this.add.text(0, 0, msg, { fontFamily: FONT, fontSize: '20px', color: '#2a1200' }).setOrigin(0.5);
+    c.add([this.add.rectangle(0, 0, t.width + 40, 52, 0xffd24a).setStrokeStyle(3, 0xffffff), t]);
+    [880, 1320].forEach((f, i) => this.time.delayedCall(i * 100, () => beep(f, 0.12, 'sine', 0.05)));
+    this.tweens.add({ targets: c, alpha: 1, y: 300, duration: 200 });
+    this.tweens.add({ targets: c, alpha: 0, delay: 2000, duration: 300, onComplete: () => {
+      c.destroy(); this.toasting = false; const n = this.toastQ.shift(); if (n) this.toast(n);
+    } });
+  }
+
+  showTrophies() {
+    const lines = ACH.map(([id, name, desc]) => (S.ach.includes(id) ? '✔ ' : '○ ') + name + ' — ' + desc).join('\n');
+    this.modal('TROPHIES ' + S.ach.length + '/' + ACH.length,
+      'Each trophy: +2% value forever\nForges mastered: ' + S.mastered + '/' + FORGES.length + '  ·  Stars: ' + S.stars + '\nTotal bonus: ×' + bonusMult().toFixed(2) + '\n\n' + lines,
+      [{ label: 'CLOSE' }], null, { tall: true, size: 19 });
+  }
+
+  // ---------- UI ----------
+  buy(u, c) {
+    const cost = upgCost(u);
+    if (S.cash < cost) { this.tweens.add({ targets: c, x: c.x + 6, duration: 40, yoyo: true, repeat: 2 }); beep(110, 0.08, 'triangle', 0.04); return; }
+    S.cash -= cost; S.upg[u.id]++; S.stats.upgrades++;
+    this.tweens.add({ targets: c, scale: 1.08, duration: 70, yoyo: true });
+    this.burst(c.x, c.y - 40, 0x7dff8a, 10);
+    beep(700, 0.06, 'square', 0.05); this.time.delayedCall(60, () => beep(1000, 0.08, 'square', 0.05));
+    this.refreshHUD(); save();
+  }
+
+  refreshHUD() {
+    const maxed = S.level >= MAX_LV;
+    this.cashText.setText('$' + fmt(S.cash));
+    this.lvlText.setText(L.name + '  ·  LV ' + S.level + (maxed ? '  ·  MASTERED' : '  ·  goal $' + fmt(levelGoal())));
+    this.goalBar.scaleX = maxed ? 1 : Math.min(1, S.levelEarned / levelGoal());
+    this.starText.setText(S.stars > 0 ? '★ ' + S.stars + '  +' + S.stars * 10 + '%' : '');
+    this.trophyBtn.setText('TROPHIES ' + S.ach.length + '/' + ACH.length);
+    for (const b of this.btns) {
+      const cost = upgCost(b.u), ok = S.cash >= cost;
+      b.lvl.setText('Lv ' + S.upg[b.u.id]);
+      b.cost.setText('$' + fmt(cost)).setColor(ok ? '#7dff8a' : '#8a6a5a');
+      b.bg.setFillStyle(ok ? 0x4a3420 : 0x2a1e14);
+    }
+    const gain = starsOnReforge(), canRe = S.level >= REFORGE_LV && gain > 0;
+    this.reforgeBtn.t.setText(canRe ? 'REFORGE\n+' + gain + ' ★' : 'REFORGE\nat LV ' + REFORGE_LV);
+    this.reforgeBtn.c.setAlpha(canRe ? 1 : 0.55);
+    const nf = canNextForge(), last = S.forge >= FORGES.length - 1;
+    this.forgeBtn.t.setText(nf ? 'NEW FORGE\nunlocked!' : last ? 'FORGE\n' + (S.forge + 1) + '/' + FORGES.length : 'NEW FORGE\nmaster LV ' + MAX_LV);
+    this.forgeBtn.c.setAlpha(nf ? 1 : 0.55);
+    if (nf && !this.forgePulse) this.forgePulse = this.tweens.add({ targets: this.forgeBtn.c, scale: 1.06, duration: 450, yoyo: true, repeat: -1 });
+  }
+
+  tick() {
+    const now = this.time.now;
+    this.recent = this.recent.filter(r => now - r[0] < 10000);
+    S.rate = this.recent.reduce((a, r) => a + r[1], 0) / 10;
+    this.rateText.setText(S.rate > 0 ? '$' + fmt(S.rate) + '/s' : '');
+    const t = Date.now();
+    if (boosted()) {
+      const left = (S.boostEnd - t) / 1000;
+      this.boostBtn.t.setText('2× ACTIVE\n' + mmss(left)); this.boostBtn.c.setAlpha(1);
+      this.boostTag.setText('2× CASH ' + Math.ceil(left) + 's');
+    } else if (t < S.boostReady) {
+      this.boostBtn.t.setText('2× CASH\nready ' + mmss((S.boostReady - t) / 1000)); this.boostBtn.c.setAlpha(0.55);
+      this.boostTag.setText('');
+    } else {
+      this.boostBtn.t.setText('2× CASH\n60s (ad)'); this.boostBtn.c.setAlpha(1);
+      this.boostTag.setText('');
+      if (!this.boostPulse) this.boostPulse = this.tweens.add({ targets: this.boostBtn.c, scale: 1.05, duration: 500, yoyo: true, repeat: -1 });
+    }
+    if ((boosted() || t < S.boostReady) && this.boostPulse) { this.boostPulse.stop(); this.boostPulse = null; this.boostBtn.c.setScale(1); }
+    this.checkAch();
+  }
+
+  modal(title, body, buttons, extra, opts) {
+    if (this.modalOpen) { this.modalQ.push([title, body, buttons, extra, opts]); return; }
+    this.modalOpen = true;
+    const tall = opts && opts.tall;
+    const py = 640, ph = tall ? 960 : 520;
+    const ty = py - ph / 2 + (title.includes('\n') ? 70 : 55), by = py + ph / 2 - 70;
+    const c = this.add.container(0, 0).setDepth(100);
+    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setInteractive();
+    const panel = this.add.rectangle(W / 2, py, 640, ph, 0x2a1a10).setStrokeStyle(4, 0xffd24a);
+    const t = this.add.text(W / 2, ty, title, { fontFamily: FONT, fontSize: '36px', color: '#ffd24a', align: 'center' }).setOrigin(0.5);
+    const b = this.add.text(W / 2, (ty + by) / 2 + 10, body, { fontFamily: FONT, fontStyle: 'bold', fontSize: ((opts && opts.size) || 23) + 'px', color: '#f0e0c8', align: 'center', wordWrap: { width: 590 }, lineSpacing: 4 }).setOrigin(0.5);
+    c.add([dim, panel, t, b]);
+    if (extra) extra(c);
+    const close = () => { c.destroy(); this.modalOpen = false; const n = this.modalQ.shift(); if (n) this.modal(...n); };
+    buttons.forEach((bt, i) => {
+      const bx = W / 2 + (i - (buttons.length - 1) / 2) * 260;
+      const r = this.add.rectangle(bx, by, 240, 80, bt.color || 0x3a7a2a).setStrokeStyle(3, 0xffffff);
+      const tx = this.add.text(bx, by, bt.label, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', align: 'center' }).setOrigin(0.5);
+      r.setInteractive({ useHandCursor: true }).on('pointerdown', () => { beep(600, 0.06, 'square', 0.04); close(); if (bt.cb) bt.cb(); });
+      c.add([r, tx]);
+    });
+    c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 150 });
+  }
+
+  tapped() {
+    this.taps++; S.stats.taps++;
+    if (this.hint && this.taps >= 6) { const h = this.hint; this.hint = null; this.tweens.add({ targets: h, alpha: 0, duration: 400, onComplete: () => h.destroy() }); }
+  }
+
+  // ---------- juice ----------
+  bigText(str, color) {
+    const t = this.add.text(W / 2, 560, str, { fontFamily: FONT, fontSize: '42px', color, align: 'center', stroke: '#1a0a00', strokeThickness: 8 }).setOrigin(0.5).setDepth(50).setScale(0.3);
+    this.tweens.add({ targets: t, scale: 1, duration: 300, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, alpha: 0, y: 500, delay: 1500, duration: 500, onComplete: () => t.destroy() });
+  }
+
+  burst(x, y, color, n, up) {
+    const e = this.add.particles(x, y, 'spark', {
+      speed: { min: 80, max: 260 }, angle: up ? { min: 240, max: 300 } : { min: 200, max: 340 },
+      lifespan: 420, gravityY: 600, scale: { start: 1.2, end: 0 }, tint: color, emitting: false
+    }).setDepth(9);
+    e.explode(n); this.time.delayedCall(700, () => e.destroy());
+  }
+
+  floatText(x, y, str, color, size) {
+    const t = this.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', color, stroke: '#1a0a00', strokeThickness: 5 }).setOrigin(0.5).setDepth(30);
+    this.tweens.add({ targets: t, y: y - 50, alpha: 0, duration: 800, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+  }
+}
+
+let started = false;
+const start = () => { if (started) return; started = true; new Phaser.Game({
+  type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#1a1210',
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scene: [Forge],
+}); };
+try { Promise.all([document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Pixelify Sans"')]).then(start, start); } catch (e) { start(); }
+setTimeout(start, 2500);
+}
+</script>
+</body>
+</html>
