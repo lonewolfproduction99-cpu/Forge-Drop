@@ -8,7 +8,7 @@ Portrait idle/clicker game for mobile and web. Molten metal pours from a smelter
 - Everything is in `index.html` (~860 lines): one scene class `Forge`.
 - Run locally with any static server from this folder, e.g. `python -m http.server 8080` or `npx serve .`, then open on a phone over LAN to test touch.
 - Canvas is 720×1280, `Phaser.Scale.FIT`. Font: Pixelify Sans from Google Fonts; the game waits for it before starting.
-- All graphics are currently **generated in code** (`makeTextures()` + Phaser rectangles/graphics). All sounds are a tiny Web Audio synth (`beep()`). Real assets are the next step (see below).
+- Real assets load from `assets/` (list in `ASSETS`, see `assets/README.md`); anything missing falls back to generated textures (`makeTextures()`) or the `beep()` synth. Belt items (`blob`, `slab`, `ingot`) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
 
 ## How the game works
 

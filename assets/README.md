@@ -4,9 +4,9 @@ The game loads these exact paths (see `ASSETS` near the top of `index.html`). An
 
 | Path | What | Notes |
 | --- | --- | --- |
-| art/items/blob.png | molten blob | light gray, ~12×12 |
-| art/items/slab.png | slab / bar | light gray, ~18×8 |
-| art/items/ingot.png | ingot / slug | light gray, ~18×9 |
+| art/items/blob.png | molten blob (developer's art) | light gray, 12×12 |
+| art/items/slab.png | slab / bar (developer's art) | light gray, 18×8 |
+| art/items/ingot.png | ingot / slug (developer's art) | light gray, 18×9 |
 | art/items/gem.png | gem | light gray, ~5×5 (tinted per gem) |
 | art/fx/spark.png | spark particle | white, ~3×3 |
 | art/machines/belt.png | belt spritesheet, 16×16 frames side by side, tiles sideways | ×2 in game |

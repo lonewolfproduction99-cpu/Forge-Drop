@@ -7,10 +7,10 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 
 | Asset | Folder | Source | License | Credit | Status |
 | --- | --- | --- | --- | --- | --- |
-| Crucibles, bars/ingots, sparks, workshop tiles | art/items, art/fx, art/bg | Blacksmith assets, kanmandev: https://kanmandev.itch.io/blacksmith | Free; commercial + edits OK; no reselling | Not required (page has no AI statement) | In: `items/slab.png` = white bar from the free **BlacksmithDemo.zip** (the Full pack is paid, not bought) |
+| Crucibles, bars/ingots, sparks, workshop tiles | art/items, art/fx, art/bg | Blacksmith assets, kanmandev: https://kanmandev.itch.io/blacksmith | Free; commercial + edits OK; no reselling | Not required (page has no AI statement) | Not used: slab/bar is now the developer's own art. Only the free BlacksmithDemo.zip was available (Full pack is paid) |
 | Conveyor belt, side view, 8 frames | art/machines | Simple Conveyor Belt, VinnNo.0: https://opengameart.org/content/simple-conveyor-belt | CC0 | No | In: `machines/belt.png` = `Conveyor Middle.png`, 8 frames of 16×16, animated |
 | Gems, coins, stars | art/items | Coins & Gems & Chests & More, greatdocbrown: https://greatdocbrown.itch.io/coins-gems-etc | CC0 | No | In: `items/gem.png` = small cyan gem, converted to gray for tinting |
-| Ingot icons (backup) | art/items | CC0 Ingot Icons, AntumDeluge: https://opengameart.org/content/cc0-ingot-icons | CC0 | No | In: `items/ingot.png` = 7Soul1 silver ingot (tinted gold in game) |
+| Ingot icons (backup) | art/items | CC0 Ingot Icons, AntumDeluge: https://opengameart.org/content/cc0-ingot-icons | CC0 | No | Not used: ingot is now the developer's own art |
 | UI panels & buttons | art/ui | Pixel UI pack, Kenney: https://www.kenney.nl/assets/pixel-ui-pack | CC0 | No | Missing: kenney.nl blocks downloads from the cloud session; download by hand |
 | Font | (Google Fonts) | Pixelify Sans: https://fonts.google.com/specimen/Pixelify+Sans | OFL | Include license file if bundled | In (Google Fonts CDN) |
 | Hammer strike | audio/sfx | Hammer on Anvil, themightyglider: https://opengameart.org/node/108999 | CC0 | No | In: `sfx/hammer` = forger_0.ogg, trimmed to 0.9 s |
@@ -24,7 +24,11 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: molten blob, spark, smelter-tap / pour sound (no asset chosen yet).
+Still generated in code: spark, smelter-tap / pour sound (no asset chosen yet).
+
+## Developer's own art (in game)
+
+`assets/art/items/blob.png`, `slab.png`, `ingot.png`: brightened copies so tints read true; `*_original.png` are the untouched drawings.
 
 ## To draw (ibisPaint, size = in-game ÷ 3)
 
@@ -38,6 +42,6 @@ Still generated in code: molten blob, spark, smelter-tap / pour sound (no asset 
 | Smelter / cauldron | art/machines | ~50×42; molten metal on separate layer |
 | Quench tank | art/machines | ~56×30; water front as separate see-through layer |
 | Cash-out bin | art/machines | ~40×24 |
-| Molten blob | art/items | ~12×12, 2-frame wobble |
-| Slab, bar, ingot, slug (side view) | art/items | slab ~18×8, ingot 18×9; light gray, game tints them |
+| Molten blob | art/items | ~12×12, 2-frame wobble. **Done** |
+| Slab, bar, ingot, slug (side view) | art/items | slab ~18×8, ingot 18×9; light gray, game tints them. **Done** |
 | Icon & cover art | art/ui | Check Playgama's required sizes |
