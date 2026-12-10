@@ -4,11 +4,13 @@ Portrait idle/clicker game for mobile and web. Molten metal pours from a smelter
 
 ## Tech
 
-- **Phaser 3.80.1** loaded from cdnjs. No build step, no bundler yet.
-- Everything is in `index.html` (~860 lines): one scene class `Forge`.
+- **Phaser 3.80.1**, bundled in `lib/phaser.min.js` (no CDN: Playgama rule 1.2.5). No build step, no bundler yet.
+- `index.html` is a small boot page: it loads `lib/playgama-bridge.js` first, runs `bridge.initialize()`, then loads Phaser and `js/game.js` (one scene class `Forge`, ~1050 lines).
+- `playgama-bridge-config.json` (next to index.html) lists the ad placements: interstitial `level_completed`, `reforge`, `forge_moved`, `welcome_back`; rewarded `cash_boost`, `offline_double`.
 - Run locally with any static server from this folder, e.g. `python -m http.server 8080` or `npx serve .`, then open on a phone over LAN to test touch.
-- Canvas is 720×1280, `Phaser.Scale.FIT`. Font: Pixelify Sans from Google Fonts; the game waits for it before starting.
-- Real assets load from `assets/` (list in `ASSETS`, see `assets/README.md`); anything missing falls back to generated textures (`makeTextures()`) or the `beep()` synth. Belt items (`blob`, `slab`, `ingot`) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
+- Canvas is 720×1280, `Phaser.Scale.FIT`. Font: Pixelify Sans, bundled in `fonts/` (`@font-face` in index.html); the game waits for it before starting.
+- Real assets load from `assets/` (list in `ASSETS`, see `assets/README.md`); missing images fall back to generated textures (`makeTextures()`); there is no synth any more, a missing sound is silent.
+- UI boxes are 9-slices drawn by `this.nine(x, y, w, h, key, tint)` (9 images, works on Canvas and WebGL; `.paint(color)` re-tints). Invisible rectangles on top take the taps. Belt items (`blob`, `slab`, `ingot`) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
 
 ## How the game works
 
@@ -41,26 +43,34 @@ Progression and retention:
 
   Known: the last level of Copper/Starmetal has 2–3 min stretches with nothing to buy (more for idle). A superhuman bot (every strike perfect, every piece tapped 3×) masters Iron Works in ~3 min. Max level 8 = forge mastered (+25% value everywhere, unlocks next forge).
 - 3 forges in `FORGES` (Iron Works ×1, Copper Canyon ×12, Starmetal Foundry ×150), each with its own belts, quench position, machine list, palette.
-- Reforge from LV 5: reset run for Forge Stars (+10% each). Stars = floor(sqrt(runEarned / (2000 × forge mult))).
+- Reforge from LV 5: reset run for Forge Stars (+10% each; formula above).
 - Orders card (ship N pieces / ingots / gems, or hit a streak), daily reward 7-day streak (day 7 = star), offline earnings (25% rate, 2 h cap) with 2× ad option, 2× cash boost (60 s, 2 min cooldown), 14 trophies at +2% each.
-- Save: `localStorage` key `forgedrop_v1`, object `S`. Keep old saves loading when adding fields (merge defaults in `load()`).
+- Save: Playgama Bridge storage (`bridge.storage`), key `forgedrop_v1`, object `S` as JSON. Read once before the game starts (`readSave()`), merged over defaults in `load()`. Written by `save()` on meaningful changes, every 30 s, and on hide/pause; skipped when nothing changed. Never use localStorage directly. Keep old saves loading when adding fields.
 
-## Where things are in index.html
+## Playgama Bridge (in js/game.js)
 
-- `ASSETS`: image/audio paths under `assets/` (see `assets/README.md`). `preload()` tries each; `FROM_FILE` holds the ones that loaded. `makeTextures()` only generates what's missing, `texScale(key)` gives ×3 for file art, and `this.snd(key, fallback)` plays a file or runs the `beep()` fallback.
+- `BR` = `window.bridge`. Loading progress goes to `bridge.setGameLoadingProgress` (boot 10–28, asset loader 30–95, 100 on first frame), then `game_ready` is sent once.
+- Audio: `applyAudio()` mutes when the player muted (`S.muted`, button top left), the platform disables audio (`AUDIO_STATE_CHANGED`), or the platform pauses (`PAUSE_STATE_CHANGED`, which also pauses the scene and saves).
+- Rewarded: `showRewarded(placement, onReward)`; the reward is given only on the `rewarded` state. The 2× cash button and the offline 2× option are hidden when `isRewardedSupported` is false.
+- Interstitials: `interstitial(placement)` at level up (LV 3+), reforge, moving forge, collecting offline earnings. No own cooldown: the platform handles frequency.
+- `level_completed` message is sent on every level up.
+
+## Where things are in js/game.js
+
+- `ASSETS`: image/audio paths under `assets/` (see `assets/README.md`). `preload()` tries each; `FROM_FILE` holds the ones that loaded. `makeTextures()` only generates what's missing, `texScale(key)` gives the file's scale, and `this.snd(key, opts)` plays a sound file (silent if it didn't load or the game is muted).
 - Top constants: `MAX_LV`, `REFORGE_LV`, `FORGES` (layouts), `KIND` (machine look/sound/speed), `UPG`, `ACH`.
 - Tuning functions: `pourInterval`, `cycleFor`, `baseValue`, `beltSpeed`, `upgCost`, `levelGoal`, `starsOnReforge`.
-- Scene: `create` → build functions (`buildSmelter`, `buildStation`, `buildQuench`, `buildBin`, `buildHUD`, `buildOrderCard`, `buildActionButtons`, `buildPanel`); `update` moves items; `impact` applies machine effects; `cashOut`, orders, `levelUp`, `reforge`, `tryNextForge`, `showRewarded` (ad stub), `dailyReward`, `offlineEarnings`, `checkAch`, `modal`, juice helpers.
+- Scene: `create` → build functions (`buildSmelter`, `buildStation`, `buildQuench`, `buildBin`, `buildHUD`, `buildOrderCard`, `buildActionButtons`, `buildPanel`); `update` moves items; `impact` applies machine effects; `cashOut`, orders, `levelUp`, `reforge`, `tryNextForge`, `showRewarded`, `dailyReward`, `offlineEarnings`, `checkAch`, `modal`, juice helpers.
 - Layout rules that keep machines from overlapping: belts at y 410 / 670 / 930; HUD above y 130; order card top-right (455–705, 136–240); bottom action buttons y 1018; upgrade panel y 1064+. Station gantry heights: belt 1 ≤ 212, belt 2 ≤ 150, belt 3 ≤ 180, and labels must clear the quench tank.
 
 ## Next tasks (in priority order)
 
 1. **Swap in real assets.** Load them in a `preload()` from `assets/` and replace generated textures/shapes and `beep()` calls. Keep code tinting: belt items are drawn light gray so one sprite per shape is tinted per metal state (`ITEM_LOOK`). Use `pixelArt: true` in the game config. See `CREDITS.md` for every chosen asset and its license.
-2. **Split into files** (scene, data/config, save, ui) once assets are in; a small Vite setup is fine.
-3. **Playgama Bridge SDK**: real rewarded ads in `showRewarded` (currently a placeholder modal; event names in the stub are unverified), platform storage for saves, `gameReady` signal, pause audio on ad. Check the SDK docs before wiring.
+2. **Split into files**: started (boot page + `js/game.js`). Further split (scene, data/config, save, ui) is optional; a small Vite setup is fine.
+3. **Playgama Bridge SDK**: done (storage, ads, audio/pause, loading progress, game_ready). Still to do: run the build through Playgama's QA tool; square-window letterbox (checklist 1.6.8: FIT leaves empty bars in a square window).
 4. Balance pass: done for all three forges (see targets above). Open: long final levels in later forges; whether to reward reforging before moving forge.
 5. First-time tutorial (3 steps: tap hammer, tap metal, buy upgrade).
-6. Settings: mute music/sfx, reset save.
+6. Settings: mute is done (one button for all sound). Still open: separate music/sfx, reset save (gear icon is in assets/art/ui).
 
 ## Conventions
 

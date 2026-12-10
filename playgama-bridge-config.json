@@ -1,0 +1,18 @@
+{
+  "advertisement": {
+    "interstitial": {
+      "placements": [
+        { "id": "level_completed" },
+        { "id": "reforge" },
+        { "id": "forge_moved" },
+        { "id": "welcome_back" }
+      ]
+    },
+    "rewarded": {
+      "placements": [
+        { "id": "cash_boost" },
+        { "id": "offline_double" }
+      ]
+    }
+  }
+}

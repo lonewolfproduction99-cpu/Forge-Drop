@@ -11,8 +11,10 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Conveyor belt, side view, 8 frames | art/machines | Simple Conveyor Belt, VinnNo.0: https://opengameart.org/content/simple-conveyor-belt | CC0 | No | In: `machines/belt.png` = `Conveyor Middle.png`, 8 frames of 16×16, animated |
 | Gems, coins, stars | art/items | Coins & Gems & Chests & More, greatdocbrown: https://greatdocbrown.itch.io/coins-gems-etc | CC0 | No | In: `items/gem.png` = small cyan gem, converted to gray for tinting |
 | Ingot icons (backup) | art/items | CC0 Ingot Icons, AntumDeluge: https://opengameart.org/content/cc0-ingot-icons | CC0 | No | Not used: ingot is now the developer's own art |
-| UI panels & buttons | art/ui | Pixel UI pack, Kenney: https://www.kenney.nl/assets/pixel-ui-pack | CC0 | No | Missing: kenney.nl blocks downloads from the cloud session; download by hand |
-| Font | (Google Fonts) | Pixelify Sans: https://fonts.google.com/specimen/Pixelify+Sans | OFL | Include license file if bundled | In (Google Fonts CDN) |
+| UI panels & buttons | art/ui | Pixel UI Pack, Kenney (OpenGameArt mirror): https://opengameart.org/content/pixel-ui-pack | CC0 | No | In: `ui/panel.png` = 9-Slice/Ancient/brown.png, `ui/button.png` = 9-Slice/Colored/grey.png (48×48, 16 px corners, tinted in code) |
+| UI icons, brick tile | art/ui, art/bg | 1-Bit Pack, Kenney (OpenGameArt mirror): https://opengameart.org/content/1-bit-pack | CC0 | No | In: `ui/ad.png`, `trophy.png`, `slot.png`, `gear.png`, `sound_on.png`, `sound_off.png`, `bg/bricks.png` (single 16×16 tiles cut from the sheet, white, tinted in code) |
+| Star, coin, lock icons | art/ui | Coins & Gems & Chests & More, greatdocbrown: https://greatdocbrown.itch.io/coins-gems-etc | CC0 | No | In: `ui/star.png`, `ui/coin.png`, `ui/lock.png` |
+| Font | fonts/ | Pixelify Sans, The Pixelify Sans Project Authors (Stefie Justprince): https://github.com/google/fonts/tree/main/ofl/pixelifysans | SIL OFL 1.1 | Keep `fonts/OFL.txt` next to the font | In: `fonts/PixelifySans.ttf` (bundled; no Google Fonts request) |
 | Hammer strike | audio/sfx | Hammer on Anvil, themightyglider: https://opengameart.org/node/108999 | CC0 | No | In: `sfx/hammer` = forger_0.ogg, trimmed to 0.9 s |
 | Hammer strike alt | audio/sfx | Anvil #1, BigSoundBank: https://bigsoundbank.com/anvil-1-s3589.html | CC0 | No | Not used |
 | Press / metal clanks | audio/sfx | Metal Impact Sounds, BMacZero: https://opengameart.org/content/metal-impact-sounds | CC0 | No | In: `sfx/press` = thud2, `sfx/miss` = thud3, `sfx/gem` = clink3, `sfx/tap` = clink2 |
@@ -20,11 +22,19 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Steam hiss alt | audio/sfx | Steam Release Sounds, bart: https://opengameart.org/content/steam-release-sounds | CC0 | Appreciated | Not used |
 | Cash-out coin | audio/sfx | 10 8bit Coin Sounds, Luke.RUSTLTD: https://opengameart.org/content/10-8bit-coin-sounds | CC0 | No | In: `sfx/coin` = coin1 |
 | Level up / order complete | audio/sfx | Level up, power up, Coin get, wobbleboxx: https://opengameart.org/content/level-up-power-up-coin-get-13-sounds | CC0 | Optional: "WobbleBoxx Workshop" | In: `sfx/levelup` = Rise03, `sfx/order` = Rise02, `sfx/reforge` = Rise07 |
-| UI clicks | audio/sfx | Interface Sounds, Kenney: https://kenney.nl/assets/interface-sounds | CC0 | No | Missing: kenney.nl blocks downloads from the cloud session; `click` and `error` still use beep() |
+| UI clicks | audio/sfx | Interface Sounds, Kenney (OpenGameArt mirror): https://opengameart.org/content/interface-sounds | CC0 | No | In: `sfx/click` = click_001, `sfx/error` = error_004 |
+| Smelter pour | audio/sfx | 40 CC0 water / splash / slime SFX, rubberduck: https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 | No | In: `sfx/pour` = slime_02 |
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: spark, smelter-tap / pour sound (no asset chosen yet).
+Still generated in code: spark, machines, smelter, quench tank, bin (see "To draw"). No sound is synthesized any more.
+
+## Code libraries (bundled in `lib/`, no CDN)
+
+| Library | File | License |
+| --- | --- | --- |
+| Phaser 3.80.1 | lib/phaser.min.js | MIT |
+| Playgama Bridge 2.5.2 (npm `@playgama/bridge`) | lib/playgama-bridge.js | LGPL-3.0-or-later, text in `lib/playgama-bridge.LICENSE.txt`; shipped unmodified as a separate file |
 
 ## Developer's own art (in game)
 
@@ -60,7 +70,7 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 
 | # | Asset | File | Size | Notes |
 | --- | --- | --- | --- | --- |
-| 17 | Brick wall tile | bg/bricks.png | 40×27 | Repeats; light gray so each forge tints it (iron red-brown, copper teal, starmetal purple), or draw 3 versions |
+| 17 | Brick wall tile (stand-in in) | bg/bricks.png | 16×16 | Repeats; light gray so each forge tints it (iron red-brown, copper teal, starmetal purple), or draw 3 versions |
 
 ### 3. Items and effects
 
@@ -73,21 +83,21 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 
 ### 4. Icons and UI (Playgama rule 4.3.2: no emoji-style icons, no default-template look)
 
-The game currently uses text symbols ★ ✔ ○ and plain colored boxes. The Kenney Pixel UI pack (CC0) could cover the panels and buttons, but it has to be downloaded by hand.
+Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenney Pixel UI + 1-Bit Pack, greatdocbrown icons; see "Found"). Rows marked "stand-in" can be redrawn by you later in the same file name; drawing is optional for them.
 
 | # | Asset | File | Size | Notes |
 | --- | --- | --- | --- | --- |
-| 22 | Forge Star | ui/star.png | 10×10 | HUD, reforge button, day 7 of the daily reward |
-| 23 | Trophy | ui/trophy.png | 10×10 | Trophies button and toast |
-| 24 | Check / empty slot | ui/check.png, ui/slot.png | 7×7 each | Trophy list |
-| 25 | Cash / coin | ui/coin.png | 8×8 | Money, prices, order reward |
+| 22 | Forge Star (stand-in in) | ui/star.png | 10×10 | HUD, reforge button, day 7 of the daily reward |
+| 23 | Trophy (stand-in in) | ui/trophy.png | 10×10 | Trophies button and toast |
+| 24 | Empty slot (stand-in in) | ui/slot.png | 7×7 | Trophy list (earned rows use the trophy) |
+| 25 | Cash / coin (file in, not shown yet) | ui/coin.png | 8×8 | Money, prices, order reward |
 | 26 | Upgrade icons ×4 | ui/upg_smelter.png, upg_machines.png, upg_grade.png, upg_conveyor.png | 12×12 each | On the 4 upgrade cards |
-| 27 | Ad / video | ui/ad.png | 10×8 | On "2× (AD)" buttons (rule 2.2.1: say clearly it's an ad) |
-| 28 | Lock | ui/lock.png | 8×10 | "Unlocks at LV" machines |
-| 29 | Sound on / off | ui/sound_on.png, ui/sound_off.png | 10×10 | Mute button (rule 3.3.3, not built yet) |
-| 30 | Gear | ui/gear.png | 10×10 | Settings (task 6) |
-| 31 | Panel 9-slice | ui/panel.png | 16×16 | Order card, pop-ups, toast; 4 px border |
-| 32 | Button 9-slice | ui/button.png | 16×16 | Light gray; tinted green/purple/teal/orange |
+| 27 | Ad / video (stand-in in) | ui/ad.png | 10×8 | On the 2× cash buttons (rule 2.2.1: say clearly it's an ad) |
+| 28 | Lock (stand-in in) | ui/lock.png | 8×10 | "Unlocks at LV" machines |
+| 29 | Sound on / off (stand-in in) | ui/sound_on.png, ui/sound_off.png | 10×10 | Mute button, top left |
+| 30 | Gear (file in, not shown yet) | ui/gear.png | 10×10 | Settings (task 6) |
+| 31 | Panel 9-slice (stand-in in) | ui/panel.png | 48×48, 16 px corners | Order card, pop-ups, upgrade cards |
+| 32 | Button 9-slice (stand-in in) | ui/button.png | 48×48, 16 px corners | Light gray; tinted green/purple/teal/orange |
 | 33 | Upgrade card | ui/card.png | 16×16 9-slice | Or reuse the panel |
 | 34 | Daily-reward coin slot | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
 | 35 | Progress bar frame + fill | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
@@ -101,9 +111,9 @@ The game currently uses text symbols ★ ✔ ○ and plain colored boxes. The Ke
 | 38 | Portrait cover | 1080×1920 | 270×480 |
 | 39 | Landscape cover | 1920×1080 | 480×270 |
 
-### Sounds still made in code (Playgama rule 3.3.2 rejects synthesized sound)
+### Sounds
 
-`click`, `error` and `pour` still use `beep()`. Kenney Interface Sounds (CC0) covers click/error but has to be downloaded by hand; pour needs a short molten-pour or splash sound.
+All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 
 ### Done
 
