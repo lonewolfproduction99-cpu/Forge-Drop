@@ -28,9 +28,18 @@ Item pipeline (value multipliers stack on `item.mult`):
 
 Progression and retention:
 - Upgrades: Smelter (max Lv 12), Machines (max 14), Conveyor (max 21): cost ×1.35 per level; at max they show MAX. Metal Grade: +10% worth per level (compounding), cost ×1.22, no cap. All scaled by forge multiplier.
-- Forge level goal: $500 × 5.3^(level−1); metal worth ×1.5 per level. All balance knobs are in `BAL` near the top of index.html.
+- Forge level goal: goalBase × goalGrowth^(level−1) × forge mult, per forge: Iron Works 500 × 5.3, Copper Canyon 1500 × 6.0, Starmetal 2500 × 6.6. Metal worth ×1.5 per level. All balance knobs are in `BAL` near the top of index.html.
+- Forge Stars on reforge: floor(sqrt(runEarned / (100000 × forge mult × goalBase/500))) → about 12 / 17 / 22 stars when reforging at mastery.
 - Orders pay 15% of the current level goal (`BAL.orderReward`); piece counts grow with level so a fast smelter can't farm them.
-- Balance target (bot play-tests, Iron Works, fresh save): casual player masters in ~18 min (4 runs: 17.6–18.2), idle player ~31 min, reforge opens at ~4 min (casual) / ~9 min (idle). A superhuman bot (every strike perfect, every piece tapped 3×) still masters in ~3 min. Max level 8 = forge mastered (+25% value everywhere, unlocks next forge).
+- Balance targets (bot play-tests, cheapest-upgrade buyer; casual = catches ~half the strikes):
+
+  | Forge | Casual, straight in | Casual, reforged first | Idle, straight in |
+  | --- | --- | --- | --- |
+  | Iron Works (fresh save) | ~18 min | n/a | ~31 min |
+  | Copper Canyon (1 mastered, 0 stars) | 28–31 min | ~13 min (13 stars) | not run |
+  | Starmetal (2 mastered, 0 stars) | ~40 min | ~10 min (30 stars) | ~67 min |
+
+  Known: the last level of Copper/Starmetal has 2–3 min stretches with nothing to buy (more for idle). A superhuman bot (every strike perfect, every piece tapped 3×) masters Iron Works in ~3 min. Max level 8 = forge mastered (+25% value everywhere, unlocks next forge).
 - 3 forges in `FORGES` (Iron Works ×1, Copper Canyon ×12, Starmetal Foundry ×150), each with its own belts, quench position, machine list, palette.
 - Reforge from LV 5: reset run for Forge Stars (+10% each). Stars = floor(sqrt(runEarned / (2000 × forge mult))).
 - Orders card (ship N pieces / ingots / gems, or hit a streak), daily reward 7-day streak (day 7 = star), offline earnings (25% rate, 2 h cap) with 2× ad option, 2× cash boost (60 s, 2 min cooldown), 14 trophies at +2% each.
@@ -49,7 +58,7 @@ Progression and retention:
 1. **Swap in real assets.** Load them in a `preload()` from `assets/` and replace generated textures/shapes and `beep()` calls. Keep code tinting: belt items are drawn light gray so one sprite per shape is tinted per metal state (`ITEM_LOOK`). Use `pixelArt: true` in the game config. See `CREDITS.md` for every chosen asset and its license.
 2. **Split into files** (scene, data/config, save, ui) once assets are in; a small Vite setup is fine.
 3. **Playgama Bridge SDK**: real rewarded ads in `showRewarded` (currently a placeholder modal; event names in the stub are unverified), platform storage for saves, `gameReady` signal, pause audio on ad. Check the SDK docs before wiring.
-4. Balance pass: Iron Works done (see targets above). Still to check: Copper Canyon / Starmetal pacing with mastery and star bonuses, and how much a reforge's stars are worth.
+4. Balance pass: done for all three forges (see targets above). Open: long final levels in later forges; whether to reward reforging before moving forge.
 5. First-time tutorial (3 steps: tap hammer, tap metal, buy upgrade).
 6. Settings: mute music/sfx, reset save.
 

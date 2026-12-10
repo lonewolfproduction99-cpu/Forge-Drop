@@ -123,8 +123,9 @@ const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.g
 // casual player (catches ~half the strikes) masters it in ~18 min, idle player in ~31 min, reforge opens at ~4 / ~9 min.
 // pourStart: seconds per pour at Smelter Lv 0. costGrowth: price ×N per level for Smelter/Machines/Conveyor.
 // gradeGrowth / gradeMult: Metal Grade price ×N and metal worth ×N per level. goalBase / goalGrowth: level goals.
-// orderReward: an order pays this share of the current level goal.
-const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: 500, goalGrowth: 5.3, orderReward: 0.15 };
+// goalBase / goalGrowth are per forge (Iron Works, Copper Canyon, Starmetal), before the forge's value multiplier. orderReward: an order pays this share of the level goal.
+// starDiv: Forge Stars on reforge = floor(sqrt(run earnings / (starDiv × forge mult × goalBase / 500))): ~13 / 17 / 22 stars at mastery.
+const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: [500, 1500, 2500], goalGrowth: [5.3, 6.0, 6.6], orderReward: 0.15, starDiv: 100000 };
 let L = FORGES[0];
 const isMaxed      = u => u.max != null && S.upg[u.id] >= u.max;
 const pourInterval = () => Math.max(0.35, BAL.pourStart * Math.pow(0.88, S.upg.smelt));
@@ -134,8 +135,8 @@ const gradeValue   = () => Math.pow(BAL.gradeMult, S.upg.grade);
 const baseValue    = () => gradeValue() * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
 const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
 const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id]) * L.mult);
-const levelGoal    = () => Math.floor(BAL.goalBase * Math.pow(BAL.goalGrowth, S.level - 1) * L.mult);
-const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (2000 * L.mult)));
+const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * L.mult);
+const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (BAL.starDiv * L.mult * BAL.goalBase[S.forge] / 500)));
 const boosted      = () => Date.now() < S.boostEnd;
 const canNextForge = () => S.mastered > S.forge && S.forge < FORGES.length - 1;
 
