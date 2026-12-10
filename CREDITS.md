@@ -30,18 +30,83 @@ Still generated in code: spark, smelter-tap / pour sound (no asset chosen yet).
 
 `assets/art/items/blob.png`, `slab.png`, `ingot.png`: brightened copies so tints read true; `*_original.png` are the untouched drawings.
 
-## To draw (ibisPaint, size = in-game ÷ 3)
+## To draw (ibisPaint, size = in-game ÷ 3, anti-aliasing off, transparent PNG)
 
-| Asset | Folder | Size / notes |
-| --- | --- | --- |
-| Hammer + frame | art/machines | head ~34×14, handle 5×38, frame 58×72; raised + slammed frames |
-| Fold hammer | art/machines | hammer with blue-steel head |
-| Stamp press | art/machines | plate ~37×10 gold face, column 9×40 |
-| Engraver | art/machines | press with purple plate |
-| Gem setter | art/machines | hopper ~26×20 with nozzle |
-| Smelter / cauldron | art/machines | ~50×42; molten metal on separate layer |
-| Quench tank | art/machines | ~56×30; water front as separate see-through layer |
-| Cash-out bin | art/machines | ~40×24 |
-| Molten blob | art/items | ~12×12, 2-frame wobble. **Done** |
-| Slab, bar, ingot, slug (side view) | art/items | slab ~18×8, ingot 18×9; light gray, game tints them. **Done** |
-| Icon & cover art | art/ui | Check Playgama's required sizes |
+Sizes are measured from the shapes the game draws now. "Light gray" means the game tints it, so one drawing covers several colors.
+Parts whose height changes per forge (gantry posts, press column, quench tank) are drawn as short pieces the game repeats.
+
+### 1. Machines (biggest visual win, do first)
+
+| # | Asset | File | Size (art px) | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Smelter body | machines/smelter.png | ~55×50 | Pot plus rim and spout. Leave the inside empty (transparent or dark): the game fills it |
+| 2 | Smelter molten fill | machines/smelter_fill.png | 41×33 | Molten surface with bubbles; the game crops it to the fill level |
+| 3 | Smelter chimney pipe | machines/pipe.png | 4×17 | Repeats upward |
+| 4 | Gantry crossbar | machines/gantry_bar.png | 58×6 | Shared by all machines |
+| 5 | Gantry post | machines/gantry_post.png | 4×10 | Repeats down; heights differ per machine |
+| 6 | Hammer head | machines/hammer_head.png | 34×14 | Iron face along the bottom |
+| 7 | Hammer handle | machines/hammer_handle.png | 5×10 | Wood; repeats |
+| 8 | Fold hammer head | machines/fold_head.png | 34×14 | Blue steel |
+| 9 | Stamp press plate | machines/press_plate.png | 37×10 | Gold stamping face along the bottom (30×2) |
+| 10 | Press column | machines/press_column.png | 9×10 | Repeats; shared with the engraver |
+| 11 | Engraver plate | machines/engrave_plate.png | 37×10 | Purple; same shape as the press plate |
+| 12 | Gem setter hopper | machines/gem_hopper.png | 26×20 | Hopper with nozzle; the game draws two gems in it |
+| 13 | Quench tank, ends + middle | machines/quench_end.png, quench_mid.png | end 6×30, middle 8×30 | Tank widths differ per forge (136–176 px in game), so the middle repeats |
+| 14 | Quench water front | machines/quench_water.png | 8×19 | See-through; repeats; sits in front of the metal |
+| 15 | Cash-out bin | machines/bin.png | 40×24 | The game writes "CASH OUT" on it |
+| 16 | Belt end caps | machines/belt_cap.png | 8×16 | Optional; covers the belt ends (now code circles) |
+
+### 2. Background
+
+| # | Asset | File | Size | Notes |
+| --- | --- | --- | --- | --- |
+| 17 | Brick wall tile | bg/bricks.png | 40×27 | Repeats; light gray so each forge tints it (iron red-brown, copper teal, starmetal purple), or draw 3 versions |
+
+### 3. Items and effects
+
+| # | Asset | File | Size | Notes |
+| --- | --- | --- | --- | --- |
+| 18 | Molten blob, 2nd frame | items/blob_2.png | 12×12 | Optional wobble frame for your blob |
+| 19 | Spark | fx/spark.png | 3×3 | White; tinted |
+| 20 | Steam puff | fx/steam.png | 5×5 | For the quench (currently reuses the spark) |
+| 21 | Pour stream | fx/pour.png | 4×10 | Repeats down from the spout |
+
+### 4. Icons and UI (Playgama rule 4.3.2: no emoji-style icons, no default-template look)
+
+The game currently uses text symbols ★ ✔ ○ and plain colored boxes. The Kenney Pixel UI pack (CC0) could cover the panels and buttons, but it has to be downloaded by hand.
+
+| # | Asset | File | Size | Notes |
+| --- | --- | --- | --- | --- |
+| 22 | Forge Star | ui/star.png | 10×10 | HUD, reforge button, day 7 of the daily reward |
+| 23 | Trophy | ui/trophy.png | 10×10 | Trophies button and toast |
+| 24 | Check / empty slot | ui/check.png, ui/slot.png | 7×7 each | Trophy list |
+| 25 | Cash / coin | ui/coin.png | 8×8 | Money, prices, order reward |
+| 26 | Upgrade icons ×4 | ui/upg_smelter.png, upg_machines.png, upg_grade.png, upg_conveyor.png | 12×12 each | On the 4 upgrade cards |
+| 27 | Ad / video | ui/ad.png | 10×8 | On "2× (AD)" buttons (rule 2.2.1: say clearly it's an ad) |
+| 28 | Lock | ui/lock.png | 8×10 | "Unlocks at LV" machines |
+| 29 | Sound on / off | ui/sound_on.png, ui/sound_off.png | 10×10 | Mute button (rule 3.3.3, not built yet) |
+| 30 | Gear | ui/gear.png | 10×10 | Settings (task 6) |
+| 31 | Panel 9-slice | ui/panel.png | 16×16 | Order card, pop-ups, toast; 4 px border |
+| 32 | Button 9-slice | ui/button.png | 16×16 | Light gray; tinted green/purple/teal/orange |
+| 33 | Upgrade card | ui/card.png | 16×16 9-slice | Or reuse the panel |
+| 34 | Daily-reward coin slot | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
+| 35 | Progress bar frame + fill | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
+| 36 | Game logo "FORGE DROP" | ui/logo.png | ~120×40 | Loading screen and store covers |
+
+### 5. Store art for Playgama (not ÷3: draw at ¼ size and scale ×4, nearest-neighbor)
+
+| # | Asset | Final size | Draw at |
+| --- | --- | --- | --- |
+| 37 | Square cover / icon | 800×800 PNG or JPEG | 200×200 |
+| 38 | Portrait cover | 1080×1920 | 270×480 |
+| 39 | Landscape cover | 1920×1080 | 480×270 |
+
+### Sounds still made in code (Playgama rule 3.3.2 rejects synthesized sound)
+
+`click`, `error` and `pour` still use `beep()`. Kenney Interface Sounds (CC0) covers click/error but has to be downloaded by hand; pour needs a short molten-pour or splash sound.
+
+### Done
+
+| Asset | File |
+| --- | --- |
+| Molten blob, slab, ingot | items/blob.png, slab.png, ingot.png (`*_original.png` untouched) |
