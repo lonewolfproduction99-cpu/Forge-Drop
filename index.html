@@ -73,10 +73,11 @@ const KIND = {
   engrave: { name: 'ENGRAVER',    bar: 0xc07aff, fx: 0xd8b8ff, txt: 'ENGRAVED ×1.5', col: '#e0c8ff', snd: 520,  sfx: 'press',  speed: 1.25 },
 };
 const UPG = [
-  { id: 'smelt',  name: 'SMELTER',     desc: 'Pour faster',   base: 8 },
-  { id: 'hammer', name: 'MACHINES',    desc: 'Strike faster', base: 20 },
-  { id: 'grade',  name: 'METAL GRADE', desc: 'Worth more',    base: 40 },
-  { id: 'belt',   name: 'CONVEYOR',    desc: 'Move faster',   base: 30 },
+  // max = the level where the effect hits its limit (see pourInterval, cycleFor, beltSpeed). Grade has no cap.
+  { id: 'smelt',  name: 'SMELTER',     desc: 'Pour faster',   base: 5,  max: 12 },
+  { id: 'hammer', name: 'MACHINES',    desc: 'Strike faster', base: 20, max: 14 },
+  { id: 'grade',  name: 'METAL GRADE', desc: '+10% worth',    base: 40 },
+  { id: 'belt',   name: 'CONVEYOR',    desc: 'Move faster',   base: 30, max: 21 },
 ];
 const ACH = [
   ['first', 'First Ingot', 'Ship a gold ingot', s => s.ingots >= 1],
@@ -118,14 +119,22 @@ function save() { try { S.last = Date.now(); localStorage.setItem(KEY, JSON.stri
 const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 
 // ---------- tuning ----------
+// Balance knobs, tuned with bot play-tests (Iron Works, fresh save, buying the cheapest upgrade):
+// casual player (catches ~half the strikes) masters it in ~18 min, idle player in ~31 min, reforge opens at ~4 / ~9 min.
+// pourStart: seconds per pour at Smelter Lv 0. costGrowth: price ×N per level for Smelter/Machines/Conveyor.
+// gradeGrowth / gradeMult: Metal Grade price ×N and metal worth ×N per level. goalBase / goalGrowth: level goals.
+// orderReward: an order pays this share of the current level goal.
+const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: 500, goalGrowth: 5.3, orderReward: 0.15 };
 let L = FORGES[0];
-const pourInterval = () => Math.max(0.35, 2.2 * Math.pow(0.88, S.upg.smelt));
+const isMaxed      = u => u.max != null && S.upg[u.id] >= u.max;
+const pourInterval = () => Math.max(0.35, BAL.pourStart * Math.pow(0.88, S.upg.smelt));
 const cycleFor     = k => Math.max(0.55, 2.4 * Math.pow(0.9, S.upg.hammer)) * KIND[k].speed;
 const bonusMult    = () => (1 + 0.1 * S.stars) * (1 + 0.25 * S.mastered) * (1 + 0.02 * S.ach.length);
-const baseValue    = () => (1 + 0.5 * S.upg.grade) * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
+const gradeValue   = () => Math.pow(BAL.gradeMult, S.upg.grade);
+const baseValue    = () => gradeValue() * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
 const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
-const upgCost      = u => Math.floor(u.base * Math.pow(1.17, S.upg[u.id]) * L.mult);
-const levelGoal    = () => Math.floor(150 * Math.pow(3, S.level - 1) * L.mult);
+const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id]) * L.mult);
+const levelGoal    = () => Math.floor(BAL.goalBase * Math.pow(BAL.goalGrowth, S.level - 1) * L.mult);
 const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (2000 * L.mult)));
 const boosted      = () => Date.now() < S.boostEnd;
 const canNextForge = () => S.mastered > S.forge && S.forge < FORGES.length - 1;
@@ -648,8 +657,8 @@ class Forge extends Phaser.Scene {
     const lv = S.level, opts = ['any', 'ingot', 'combo'];
     if (lv >= 3) opts.push('gem', 'gem');
     const type = Phaser.Utils.Array.GetRandom(opts);
-    const need = type === 'any' ? 15 + lv * 5 : type === 'ingot' ? 8 + lv * 3 : type === 'combo' ? Math.min(MAXCOMBO, 3 + lv) : 5 + lv * 2;
-    S.order = { type, need, have: 0, reward: Math.ceil(levelGoal() * 0.35) };
+    const need = type === 'any' ? 20 + lv * 10 : type === 'ingot' ? 10 + lv * 5 : type === 'combo' ? Math.min(MAXCOMBO, 3 + lv) : 6 + lv * 3;
+    S.order = { type, need, have: 0, reward: Math.ceil(levelGoal() * BAL.orderReward) };
     this.refreshOrder();
   }
 
@@ -831,6 +840,7 @@ class Forge extends Phaser.Scene {
 
   // ---------- UI ----------
   buy(u, c) {
+    if (isMaxed(u)) { this.snd('error', () => beep(110, 0.08, 'triangle', 0.04)); return; }
     const cost = upgCost(u);
     if (S.cash < cost) { this.tweens.add({ targets: c, x: c.x + 6, duration: 40, yoyo: true, repeat: 2 }); this.snd('error', () => beep(110, 0.08, 'triangle', 0.04)); return; }
     S.cash -= cost; S.upg[u.id]++; S.stats.upgrades++;
@@ -848,9 +858,9 @@ class Forge extends Phaser.Scene {
     this.starText.setText(S.stars > 0 ? '★ ' + S.stars + '  +' + S.stars * 10 + '%' : '');
     this.trophyBtn.setText('TROPHIES ' + S.ach.length + '/' + ACH.length);
     for (const b of this.btns) {
-      const cost = upgCost(b.u), ok = S.cash >= cost;
-      b.lvl.setText('Lv ' + S.upg[b.u.id]);
-      b.cost.setText('$' + fmt(cost)).setColor(ok ? '#7dff8a' : '#8a6a5a');
+      const cost = upgCost(b.u), maxed = isMaxed(b.u), ok = !maxed && S.cash >= cost;
+      b.lvl.setText('Lv ' + S.upg[b.u.id] + (b.u.max != null && !maxed ? ' / ' + b.u.max : ''));
+      b.cost.setText(maxed ? 'MAX' : '$' + fmt(cost)).setColor(maxed ? '#ffd24a' : ok ? '#7dff8a' : '#8a6a5a');
       b.bg.setFillStyle(ok ? 0x4a3420 : 0x2a1e14);
     }
     const gain = starsOnReforge(), canRe = S.level >= REFORGE_LV && gain > 0;
