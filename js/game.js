@@ -183,6 +183,8 @@ const ASSETS = {
     sound_on:  { file: 'assets/art/ui/sound_on.png',  scale: 2 },
     sound_off: { file: 'assets/art/ui/sound_off.png', scale: 2 },
     belt:  { file: 'assets/art/machines/belt.png',  scale: 2, frame: 16 },  // VinnNo.0 CC0, 8 frames
+    smelter:      { file: 'assets/art/machines/smelter.png',      scale: 3 },  // developer's own art, 55x53; window x8-46, y8-39
+    smelter_fill: { file: 'assets/art/machines/smelter_fill.png', scale: 3 },  // developer's own art, 40x32; surface on top
   },
   sfx: {
     pour:    0.35,  // smelter pour + smelter tap (rubberduck CC0)
@@ -384,11 +386,19 @@ class Forge extends Phaser.Scene {
     const { x, y } = SMELT;
     const g = this.add.graphics().setDepth(2);
     g.fillStyle(0x3a3a40); g.fillRect(x - 6, 130, 12, 50);
-    g.fillStyle(0x4a4a52); g.fillRoundedRect(x - 75, y - 70, 150, 122, 26);
-    g.fillStyle(0x1a1214); g.fillRect(x - 62, y - 57, 124, 99);
-    g.fillStyle(0x2a2a30); g.fillRect(x - 82, y - 80, 164, 16);
-    g.fillStyle(0x4a4a52); g.fillTriangle(x - 14, y + 50, x + 14, y + 50, x, y + 78);
+    if (FROM_FILE.has('smelter')) {
+      // Sprite's top-left sits at (x - 82, y - 80); its window (art x 8-46, y 8-39) is where the fill shows.
+      this.add.image(x - 82, y - 80, 'smelter').setOrigin(0).setScale(texScale('smelter')).setDepth(2);
+    } else {
+      g.fillStyle(0x4a4a52); g.fillRoundedRect(x - 75, y - 70, 150, 122, 26);
+      g.fillStyle(0x1a1214); g.fillRect(x - 62, y - 57, 124, 99);
+      g.fillStyle(0x2a2a30); g.fillRect(x - 82, y - 80, 164, 16);
+      g.fillStyle(0x4a4a52); g.fillTriangle(x - 14, y + 50, x + 14, y + 50, x, y + 78);
+    }
     this.smFill = this.add.graphics().setDepth(2);
+    if (FROM_FILE.has('smelter') && FROM_FILE.has('smelter_fill')) {
+      this.smFillImg = this.add.image(x - 82 + 8 * 3, 0, 'smelter_fill').setOrigin(0).setScale(texScale('smelter_fill')).setDepth(2);
+    }
     this.add.text(x, y - 98, 'SMELTER', { fontFamily: FONT, fontSize: '20px', color: L.pal.accent }).setOrigin(0.5).setDepth(2);
     const z = this.add.zone(x, y - 5, 180, 170).setInteractive({ useHandCursor: true });
     z.on('pointerdown', () => {
@@ -578,6 +588,12 @@ class Forge extends Phaser.Scene {
   drawFill(time) {
     const { x, y } = SMELT, f = this.smFill, h = 95 * this.fill;
     f.clear();
+    if (this.smFillImg) {
+      // Fill art: the surface (top rows) rides on the metal level; it's cut off at the window bottom (art row 39).
+      const rows = Math.round(32 * this.fill), bottom = y - 80 + 40 * 3;
+      this.smFillImg.setVisible(rows > 0).setY(bottom - rows * 3).setCrop(0, 0, 39, rows);
+      return;
+    }
     f.fillStyle(0xff6a10, 1); f.fillRect(x - 60, y + 40 - h, 120, h);
     if (h > 4) {
       f.fillStyle(0xffc060, 0.9); f.fillRect(x - 60, y + 40 - h, 120, 5);

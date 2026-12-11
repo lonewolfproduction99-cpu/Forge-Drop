@@ -10,7 +10,7 @@ Portrait idle/clicker game for mobile and web. Molten metal pours from a smelter
 - Run locally with any static server from this folder, e.g. `python -m http.server 8080` or `npx serve .`, then open on a phone over LAN to test touch.
 - Canvas is 720×1280, `Phaser.Scale.FIT`. Font: Pixelify Sans, bundled in `fonts/` (`@font-face` in index.html); the game waits for it before starting.
 - Real assets load from `assets/` (list in `ASSETS`, see `assets/README.md`); missing images fall back to generated textures (`makeTextures()`); there is no synth any more, a missing sound is silent.
-- UI boxes are 9-slices drawn by `this.nine(x, y, w, h, key, tint)` (9 images, works on Canvas and WebGL; `.paint(color)` re-tints). Invisible rectangles on top take the taps. Belt items (`blob`, `slab`, `ingot`) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
+- UI boxes are 9-slices drawn by `this.nine(x, y, w, h, key, tint)` (9 images, works on Canvas and WebGL; `.paint(color)` re-tints). Invisible rectangles on top take the taps. Belt items (`blob`, `slab`, `ingot`) and the smelter (`smelter`, `smelter_fill`: the fill's top rows ride on the metal level, cropped at the window bottom) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
 
 ## How the game works
 
@@ -76,5 +76,5 @@ Progression and retention:
 
 - GitHub repo name: `Forge-Drop` (one repo per game, named after the game).
 - Only use human-made assets with licenses that allow commercial use; record each in `CREDITS.md`.
-- Art the developer draws (ibisPaint): native size = in-game size ÷ 3, anti-aliasing off, transparent PNG.
+- Art the developer draws (Pixilart): native size = in-game size ÷ 3, anti-aliasing off, transparent PNG.
 - Test on a real phone in portrait after every visual change.

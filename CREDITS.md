@@ -40,7 +40,7 @@ Still generated in code: spark, machines, smelter, quench tank, bin (see "To dra
 
 `assets/art/items/blob.png`, `slab.png`, `ingot.png`: brightened copies so tints read true; `*_original.png` are the untouched drawings.
 
-## To draw (ibisPaint, size = in-game ÷ 3, anti-aliasing off, transparent PNG)
+## To draw (Pixilart, size = in-game ÷ 3, anti-aliasing off, transparent PNG)
 
 Sizes are measured from the shapes the game draws now. "Light gray" means the game tints it, so one drawing covers several colors.
 Parts whose height changes per forge (gantry posts, press column, quench tank) are drawn as short pieces the game repeats.
@@ -49,8 +49,8 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 
 | # | Asset | File | Size (art px) | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Smelter body | machines/smelter.png | ~55×50 | Pot plus rim and spout. Leave the inside empty (transparent or dark): the game fills it |
-| 2 | Smelter molten fill | machines/smelter_fill.png | 41×33 | Molten surface with bubbles; the game crops it to the fill level |
+| 1 | Smelter body (DONE, in game) | machines/smelter.png | ~55×50 | Pot plus rim and spout. Leave the inside empty (transparent or dark): the game fills it |
+| 2 | Smelter molten fill (DONE, in game) | machines/smelter_fill.png | 40×32 | Molten surface with bubbles; the game crops it to the fill level |
 | 3 | Smelter chimney pipe | machines/pipe.png | 4×17 | Repeats upward |
 | 4 | Gantry crossbar | machines/gantry_bar.png | 58×6 | Shared by all machines |
 | 5 | Gantry post | machines/gantry_post.png | 4×10 | Repeats down; heights differ per machine |
@@ -120,3 +120,4 @@ All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 | Asset | File |
 | --- | --- |
 | Molten blob, slab, ingot | items/blob.png, slab.png, ingot.png (`*_original.png` untouched) |
+| Smelter body + molten fill | machines/smelter.png (55×53, window x 8–46, y 8–39), machines/smelter_fill.png (40×32) |
