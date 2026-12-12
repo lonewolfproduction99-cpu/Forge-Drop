@@ -185,6 +185,11 @@ const ASSETS = {
     belt:  { file: 'assets/art/machines/belt.png',  scale: 2, frame: 16 },  // VinnNo.0 CC0, 8 frames
     smelter:      { file: 'assets/art/machines/smelter.png',      scale: 3 },  // developer's own art, 55x53; window x8-46, y8-39
     smelter_fill: { file: 'assets/art/machines/smelter_fill.png', scale: 3 },  // developer's own art, 40x32; surface on top
+    gantry_bar:   { file: 'assets/art/machines/gantry_bar.png',   scale: 3 },  // developer's own art, 58x6; timer slot x6-51, y2-3
+    bin:          { file: 'assets/art/machines/bin.png',          scale: 3 },  // developer's own art, 40x24; text slot x8-31, y11-16
+    gem_hopper:   { file: 'assets/art/machines/gem_hopper.png',   scale: 3 },  // developer's own art, 26x20; gem window x5-20, y4-9
+    day:          { file: 'assets/art/ui/day.png',                scale: 3 },  // developer's own art, 17x17, light gray (tinted)
+    bar:          { file: 'assets/art/ui/bar.png',                scale: 3 },  // developer's own art, 8x5 frame, 1 px border (stretched)
   },
   sfx: {
     pour:    0.35,  // smelter pour + smelter tap (rubberduck CC0)
@@ -309,19 +314,20 @@ class Forge extends Phaser.Scene {
 
   // 9-slice box made of 9 images (works on Canvas and WebGL). Falls back to a plain rectangle.
   // .paint(color) re-tints it. Corners keep their pixel size; edges and middle stretch.
-  nine(x, y, w, h, key, tint) {
+  nine(x, y, w, h, key, tint, k = 16) {
     if (!FROM_FILE.has(key)) {
       const r = this.add.rectangle(x, y, w, h, tint).setStrokeStyle(3, 0xffffff);
       r.paint = col => r.setFillStyle(col); return r;
     }
-    const tex = this.textures.get(key), src = tex.getSourceImage(), sw = src.width, sh = src.height, k = 16;
+    const tex = this.textures.get(key), src = tex.getSourceImage(), sw = src.width, sh = src.height;
+    const kh = Math.min(k, Math.floor((sh - 1) / 2));
     if (!tex.has('n0')) {
-      const xs = [0, k, sw - k], ws = [k, sw - 2 * k, k], ys = [0, k, sh - k], hs = [k, sh - 2 * k, k];
+      const xs = [0, k, sw - k], ws = [k, sw - 2 * k, k], ys = [0, kh, sh - kh], hs = [kh, sh - 2 * kh, kh];
       for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) tex.add('n' + (j * 3 + i), 0, xs[i], ys[j], ws[i], hs[j]);
     }
-    const cs = Math.min(k * ASSETS.images[key].scale, w / 2, h / 2);
+    const sc = ASSETS.images[key].scale, cs = Math.min(k * sc, w / 2), ch = Math.min(kh * sc, h / 2);
     const dx = [-w / 2, -w / 2 + cs, w / 2 - cs], dw = [cs, w - 2 * cs, cs];
-    const dy = [-h / 2, -h / 2 + cs, h / 2 - cs], dh = [cs, h - 2 * cs, cs];
+    const dy = [-h / 2, -h / 2 + ch, h / 2 - ch], dh = [ch, h - 2 * ch, ch];
     const c = this.add.container(x, y);
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
       c.add(this.add.image(dx[i], dy[j], key, 'n' + (j * 3 + i)).setOrigin(0).setDisplaySize(dw[i], dh[j]).setTint(tint));
@@ -414,10 +420,18 @@ class Forge extends Phaser.Scene {
     const by = L.belts[d.belt].y;
     const g = this.add.graphics().setDepth(2);
     g.fillStyle(0x3a3a42); g.fillRect(x - 80, by - gh, 12, gh); g.fillRect(x + 68, by - gh, 12, gh);
-    g.fillRect(x - 86, by - gh - 12, 172, 16);
     const label = this.add.text(x, by - gh - 32, K.name, { fontFamily: FONT, fontSize: '20px', color: K.col, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(8);
-    this.add.rectangle(x, by - gh - 4, 140, 7, 0x111111).setDepth(3);
-    const bar = this.add.rectangle(x - 70, by - gh - 4, 140, 7, K.bar).setOrigin(0, 0.5).setDepth(3);
+    let bar;
+    if (FROM_FILE.has('gantry_bar')) {
+      // Beam art (58x6) centred on the machine; the timer fills its dark slot (art x 6-51, y 2-3).
+      const bx = x - 87, byy = by - gh - 13;
+      g.setDepth(2); this.add.image(bx, byy, 'gantry_bar').setOrigin(0).setScale(3).setDepth(2);
+      bar = this.add.rectangle(bx + 6 * 3, byy + 2 * 3, 46 * 3, 2 * 3, K.bar).setOrigin(0, 0).setDepth(3);
+    } else {
+      g.fillRect(x - 86, by - gh - 12, 172, 16);
+      this.add.rectangle(x, by - gh - 4, 140, 7, 0x111111).setDepth(3);
+      bar = this.add.rectangle(x - 70, by - gh - 4, 140, 7, K.bar).setOrigin(0, 0.5).setDepth(3);
+    }
     const rest = by - Math.min(150, gh - 25), hl = Math.max(40, gh - 100);
     const c = this.add.container(x, rest).setDepth(7);
     let slamY = by - 60;
@@ -431,8 +445,13 @@ class Forge extends Phaser.Scene {
       c.add(this.add.rectangle(0, 28, 90, 6, K.bar));
       slamY = by - 53;
     } else {
-      c.add(this.add.rectangle(0, -14, 76, 40, 0x2a5a6a).setStrokeStyle(3, 0x3ef0ff));
-      c.add(this.add.triangle(0, 14, -16, 0, 16, 0, 0, 18, 0x3ef0ff));
+      if (FROM_FILE.has('gem_hopper')) {
+        // Art 26x20; its gem window (x 5-20, y 4-9) is centred on the two gems at (±14, -14).
+        c.add(this.add.image(-39, -35, 'gem_hopper').setOrigin(0).setScale(3));
+      } else {
+        c.add(this.add.rectangle(0, -14, 76, 40, 0x2a5a6a).setStrokeStyle(3, 0x3ef0ff));
+        c.add(this.add.triangle(0, 14, -16, 0, 16, 0, 0, 18, 0x3ef0ff));
+      }
       c.add(this.add.image(-14, -14, 'gem').setTint(0x3ef0ff).setScale(texScale('gem')));
       c.add(this.add.image(14, -14, 'gem').setTint(0xff5ad8).setScale(texScale('gem')));
     }
@@ -473,19 +492,31 @@ class Forge extends Phaser.Scene {
 
   buildBin() {
     this.binC = this.add.container(BIN.x, BIN.y).setDepth(8);
-    const g = this.add.graphics();
-    g.fillStyle(0x5a4a2a); g.fillRect(-60, -35, 120, 70);
-    g.fillStyle(0x2a1f10); g.fillRect(-52, -35, 104, 14);
-    g.fillStyle(0xffd24a); g.fillRect(-60, -35, 120, 5);
-    this.binC.add(g);
-    this.binC.add(this.add.text(0, 10, 'CASH OUT', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' }).setOrigin(0.5));
+    let ty = 10;
+    if (FROM_FILE.has('bin')) {
+      // Art 40x24 centred on the bin; "CASH OUT" sits in its dark slot (art x 8-31, y 11-16).
+      this.binC.add(this.add.image(0, 0, 'bin').setScale(3));
+      ty = -36 + 14 * 3;
+    } else {
+      const g = this.add.graphics();
+      g.fillStyle(0x5a4a2a); g.fillRect(-60, -35, 120, 70);
+      g.fillStyle(0x2a1f10); g.fillRect(-52, -35, 104, 14);
+      g.fillStyle(0xffd24a); g.fillRect(-60, -35, 120, 5);
+      this.binC.add(g);
+    }
+    this.binC.add(this.add.text(0, ty, 'CASH OUT', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' }).setOrigin(0.5));
   }
 
   buildHUD() {
     this.cashText = this.add.text(W / 2, 46, '', { fontFamily: FONT, fontSize: '52px', color: '#ffd24a', stroke: '#2a1200', strokeThickness: 8 }).setOrigin(0.5).setDepth(20);
     this.lvlText = this.add.text(W / 2, 96, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '20px', color: L.pal.accent }).setOrigin(0.5).setDepth(20);
-    this.add.rectangle(W / 2, 124, 500, 14, 0x2a1a10).setDepth(20);
-    this.goalBar = this.add.rectangle(W / 2 - 250, 124, 500, 14, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
+    if (FROM_FILE.has('bar')) {
+      this.nine(W / 2, 124, 504, 15, 'bar', 0xffffff, 2).setDepth(20);
+      this.goalBar = this.add.rectangle(W / 2 - 249, 124, 498, 9, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
+    } else {
+      this.add.rectangle(W / 2, 124, 500, 14, 0x2a1a10).setDepth(20);
+      this.goalBar = this.add.rectangle(W / 2 - 250, 124, 500, 14, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
+    }
     this.starIcon = this.add.image(28, 26, 'star').setScale(texScale('star')).setDepth(20);
     this.starText = this.add.text(46, 14, '', { fontFamily: FONT, fontSize: '18px', color: '#9ff6ff' }).setDepth(20);
     // Trophies button: panel box + trophy icon + count.
@@ -507,8 +538,9 @@ class Forge extends Phaser.Scene {
     const bg = this.nine(0, 0, 250, 104, 'panel', 0x8a8070);
     const title = this.add.text(-112, -44, 'ORDER', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' });
     this.orderDesc = this.add.text(-112, -22, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '16px', color: '#f0e0c8', wordWrap: { width: 225 } });
-    const barBg = this.add.rectangle(-112, 20, 224, 12, 0x1a0f08).setOrigin(0, 0.5);
-    this.orderBar = this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
+    const framed = FROM_FILE.has('bar');
+    const barBg = framed ? this.nine(0, 20, 228, 15, 'bar', 0xffffff, 2) : this.add.rectangle(-112, 20, 224, 12, 0x1a0f08).setOrigin(0, 0.5);
+    this.orderBar = framed ? this.add.rectangle(-111, 20, 222, 9, 0x7dff8a).setOrigin(0, 0.5) : this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
     this.orderReward = this.add.text(-112, 30, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '15px', color: '#7dff8a' });
     c.add([bg, title, this.orderDesc, barBg, this.orderBar, this.orderReward]);
     this.orderCard = c;
@@ -875,7 +907,9 @@ class Forge extends Phaser.Scene {
       c => {
         for (let i = 1; i <= 7; i++) {
           const x = W / 2 + (i - 4) * 70, y = 656;
-          c.add(this.add.circle(x, y, 26, i < day ? 0x4a8a3a : i === day ? 0xffd24a : 0x3a2a1a).setStrokeStyle(3, i === 7 ? 0x3ef0ff : 0x6a4a2a));
+          const col = i < day ? 0x6ad05a : i === day ? 0xffd24a : i === 7 ? 0x3ef0ff : 0x7a6a5a;
+          c.add(this.textures.exists('day') && FROM_FILE.has('day') ? this.add.image(x, y, 'day').setScale(3).setTint(col)
+            : this.add.circle(x, y, 26, i < day ? 0x4a8a3a : i === day ? 0xffd24a : 0x3a2a1a).setStrokeStyle(3, i === 7 ? 0x3ef0ff : 0x6a4a2a));
           c.add(i === 7 ? this.add.image(x, y, 'star').setScale(texScale('star') * 1.5)
                         : this.add.text(x, y, String(i), { fontFamily: FONT, fontSize: '20px', color: i === day ? '#2a1200' : '#ffffff' }).setOrigin(0.5));
         }

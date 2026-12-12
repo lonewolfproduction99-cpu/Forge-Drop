@@ -52,7 +52,7 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | 1 | Smelter body (DONE, in game) | machines/smelter.png | ~55×50 | Pot plus rim and spout. Leave the inside empty (transparent or dark): the game fills it |
 | 2 | Smelter molten fill (DONE, in game) | machines/smelter_fill.png | 40×32 | Molten surface with bubbles; the game crops it to the fill level |
 | 3 | Smelter chimney pipe | machines/pipe.png | 4×17 | Repeats upward |
-| 4 | Gantry crossbar | machines/gantry_bar.png | 58×6 | Shared by all machines |
+| 4 | Gantry crossbar (DONE, in game) | machines/gantry_bar.png | 58×6 | Shared by all machines |
 | 5 | Gantry post | machines/gantry_post.png | 4×10 | Repeats down; heights differ per machine |
 | 6 | Hammer head | machines/hammer_head.png | 34×14 | Iron face along the bottom |
 | 7 | Hammer handle | machines/hammer_handle.png | 5×10 | Wood; repeats |
@@ -60,10 +60,10 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | 9 | Stamp press plate | machines/press_plate.png | 37×10 | Gold stamping face along the bottom (30×2) |
 | 10 | Press column | machines/press_column.png | 9×10 | Repeats; shared with the engraver |
 | 11 | Engraver plate | machines/engrave_plate.png | 37×10 | Purple; same shape as the press plate |
-| 12 | Gem setter hopper | machines/gem_hopper.png | 26×20 | Hopper with nozzle; the game draws two gems in it |
+| 12 | Gem setter hopper (DONE, in game) | machines/gem_hopper.png | 26×20 | Hopper with nozzle; the game draws two gems in it |
 | 13 | Quench tank, ends + middle | machines/quench_end.png, quench_mid.png | end 6×30, middle 8×30 | Tank widths differ per forge (136–176 px in game), so the middle repeats |
 | 14 | Quench water front | machines/quench_water.png | 8×19 | See-through; repeats; sits in front of the metal |
-| 15 | Cash-out bin | machines/bin.png | 40×24 | The game writes "CASH OUT" on it |
+| 15 | Cash-out bin (DONE, in game) | machines/bin.png | 40×24 | The game writes "CASH OUT" on it |
 | 16 | Belt end caps | machines/belt_cap.png | 8×16 | Optional; covers the belt ends (now code circles) |
 
 ### 2. Background
@@ -99,8 +99,8 @@ Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenne
 | 31 | Panel 9-slice (stand-in in) | ui/panel.png | 48×48, 16 px corners | Order card, pop-ups, upgrade cards |
 | 32 | Button 9-slice (stand-in in) | ui/button.png | 48×48, 16 px corners | Light gray; tinted green/purple/teal/orange |
 | 33 | Upgrade card | ui/card.png | 16×16 9-slice | Or reuse the panel |
-| 34 | Daily-reward coin slot | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
-| 35 | Progress bar frame + fill | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
+| 34 | Daily-reward coin slot (DONE, in game) | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
+| 35 | Progress bar frame (DONE, in game) + fill (open) | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
 | 36 | Game logo "FORGE DROP" | ui/logo.png | ~120×40 | Loading screen and store covers |
 
 ### 5. Store art for Playgama (not ÷3: draw at ¼ size and scale ×4, nearest-neighbor)
@@ -121,3 +121,5 @@ All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 | --- | --- |
 | Molten blob, slab, ingot | items/blob.png, slab.png, ingot.png (`*_original.png` untouched) |
 | Smelter body + molten fill | machines/smelter.png (55×53, window x 8–46, y 8–39), machines/smelter_fill.png (40×32) |
+| Gantry beam, gem hopper, cash-out bin | machines/gantry_bar.png (58×6, timer slot x 6–51, y 2–3), gem_hopper.png (26×20, gem window x 5–20, y 4–9), bin.png (40×24, text slot x 8–31, y 11–16) |
+| Daily-reward slot, progress bar frame | ui/day.png (17×17, tinted), ui/bar.png (8×5, stretched; level goal and order bars) |
