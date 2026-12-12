@@ -51,12 +51,12 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | --- | --- | --- | --- | --- |
 | 1 | Smelter body (DONE, in game) | machines/smelter.png | ~55×50 | Pot plus rim and spout. Leave the inside empty (transparent or dark): the game fills it |
 | 2 | Smelter molten fill (DONE, in game) | machines/smelter_fill.png | 40×32 | Molten surface with bubbles; the game crops it to the fill level |
-| 3 | Smelter chimney pipe | machines/pipe.png | 4×17 | Repeats upward |
+| 3 | Smelter chimney pipe (DONE, in game) | machines/pipe.png | 4×17 | Repeats upward |
 | 4 | Gantry crossbar (DONE, in game) | machines/gantry_bar.png | 58×6 | Shared by all machines |
-| 5 | Gantry post | machines/gantry_post.png | 4×10 | Repeats down; heights differ per machine |
-| 6 | Hammer head | machines/hammer_head.png | 34×14 | Iron face along the bottom |
-| 7 | Hammer handle | machines/hammer_handle.png | 5×10 | Wood; repeats |
-| 8 | Fold hammer head | machines/fold_head.png | 34×14 | Blue steel |
+| 5 | Gantry post (DONE, in game) | machines/gantry_post.png | 4×10 | Repeats down; heights differ per machine |
+| 6 | Hammer head (DONE, in game) | machines/hammer_head.png | 34×14 | Iron face along the bottom |
+| 7 | Hammer handle (DONE, in game) | machines/hammer_handle.png | 5×10 | Wood; repeats |
+| 8 | Fold hammer head (DONE, in game) | machines/fold_head.png | 34×14 | Blue steel |
 | 9 | Stamp press plate | machines/press_plate.png | 37×10 | Gold stamping face along the bottom (30×2) |
 | 10 | Press column | machines/press_column.png | 9×10 | Repeats; shared with the engraver |
 | 11 | Engraver plate | machines/engrave_plate.png | 37×10 | Purple; same shape as the press plate |
@@ -122,4 +122,5 @@ All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 | Molten blob, slab, ingot | items/blob.png, slab.png, ingot.png (`*_original.png` untouched) |
 | Smelter body + molten fill | machines/smelter.png (55×53, window x 8–46, y 8–39), machines/smelter_fill.png (40×32) |
 | Gantry beam, gem hopper, cash-out bin | machines/gantry_bar.png (58×6, timer slot x 6–51, y 2–3), gem_hopper.png (26×20, gem window x 5–20, y 4–9), bin.png (40×24, text slot x 8–31, y 11–16) |
+| Chimney pipe, gantry post, hammer handle, hammer head, fold hammer head | machines/pipe.png (4×17), gantry_post.png (4×10), hammer_handle.png (5×10), hammer_head.png (34×14), fold_head.png (34×14); pipe, posts and handle repeat |
 | Daily-reward slot, progress bar frame | ui/day.png (17×17, tinted), ui/bar.png (8×5, stretched; level goal and order bars) |
