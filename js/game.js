@@ -186,6 +186,11 @@ const ASSETS = {
     smelter:      { file: 'assets/art/machines/smelter.png',      scale: 3 },  // developer's own art, 55x53; window x8-46, y8-39
     smelter_fill: { file: 'assets/art/machines/smelter_fill.png', scale: 3 },  // developer's own art, 40x32; surface on top
     gantry_bar:   { file: 'assets/art/machines/gantry_bar.png',   scale: 3 },  // developer's own art, 58x6; timer slot x6-51, y2-3
+    pipe:          { file: 'assets/art/machines/pipe.png',          scale: 3 },  // developer's own art, 4x17, repeats upward
+    gantry_post:   { file: 'assets/art/machines/gantry_post.png',   scale: 3 },  // developer's own art, 4x10, repeats downward
+    hammer_handle: { file: 'assets/art/machines/hammer_handle.png', scale: 3 },  // developer's own art, 5x10, repeats
+    hammer_head:   { file: 'assets/art/machines/hammer_head.png',   scale: 3 },  // developer's own art, 34x14, face on the bottom rows
+    fold_head:     { file: 'assets/art/machines/fold_head.png',     scale: 3 },  // developer's own art, 34x14
     bin:          { file: 'assets/art/machines/bin.png',          scale: 3 },  // developer's own art, 40x24; text slot x8-31, y11-16
     gem_hopper:   { file: 'assets/art/machines/gem_hopper.png',   scale: 3 },  // developer's own art, 26x20; gem window x5-20, y4-9
     day:          { file: 'assets/art/ui/day.png',                scale: 3 },  // developer's own art, 17x17, light gray (tinted)
@@ -391,7 +396,8 @@ class Forge extends Phaser.Scene {
   buildSmelter() {
     const { x, y } = SMELT;
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x3a3a40); g.fillRect(x - 6, 130, 12, 50);
+    if (FROM_FILE.has('pipe')) this.add.tileSprite(x - 6, 130, 12, 50, 'pipe').setOrigin(0).setTileScale(3).setDepth(2);
+    else { g.fillStyle(0x3a3a40); g.fillRect(x - 6, 130, 12, 50); }
     if (FROM_FILE.has('smelter')) {
       // Sprite's top-left sits at (x - 82, y - 80); its window (art x 8-46, y 8-39) is where the fill shows.
       this.add.image(x - 82, y - 80, 'smelter').setOrigin(0).setScale(texScale('smelter')).setDepth(2);
@@ -419,7 +425,9 @@ class Forge extends Phaser.Scene {
     const { kind, x, gh } = d, K = KIND[kind];
     const by = L.belts[d.belt].y;
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x3a3a42); g.fillRect(x - 80, by - gh, 12, gh); g.fillRect(x + 68, by - gh, 12, gh);
+    if (FROM_FILE.has('gantry_post')) {
+      for (const px of [x - 80, x + 68]) this.add.tileSprite(px, by - gh, 12, gh, 'gantry_post').setOrigin(0).setTileScale(3).setDepth(2);
+    } else { g.fillStyle(0x3a3a42); g.fillRect(x - 80, by - gh, 12, gh); g.fillRect(x + 68, by - gh, 12, gh); }
     const label = this.add.text(x, by - gh - 32, K.name, { fontFamily: FONT, fontSize: '20px', color: K.col, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(8);
     let bar;
     if (FROM_FILE.has('gantry_bar')) {
@@ -436,9 +444,14 @@ class Forge extends Phaser.Scene {
     const c = this.add.container(x, rest).setDepth(7);
     let slamY = by - 60;
     if (kind === 'hammer' || kind === 'fold') {
-      c.add(this.add.rectangle(0, -hl / 2, 14, hl, 0x7a4e2c));
-      c.add(this.add.rectangle(0, 20, 100, 40, kind === 'fold' ? 0x3a5a7a : 0x55555e));
-      c.add(this.add.rectangle(0, 4, 100, 8, kind === 'fold' ? 0x6ad0ff : 0x7a7a84));
+      if (FROM_FILE.has('hammer_handle')) c.add(this.add.tileSprite(0, -hl / 2, 15, hl, 'hammer_handle').setTileScale(3));
+      else c.add(this.add.rectangle(0, -hl / 2, 14, hl, 0x7a4e2c));
+      const hk = kind === 'fold' ? 'fold_head' : 'hammer_head';
+      if (FROM_FILE.has(hk)) c.add(this.add.image(0, 0, hk).setOrigin(0.5, 0).setScale(3));
+      else {
+        c.add(this.add.rectangle(0, 20, 100, 40, kind === 'fold' ? 0x3a5a7a : 0x55555e));
+        c.add(this.add.rectangle(0, 4, 100, 8, kind === 'fold' ? 0x6ad0ff : 0x7a7a84));
+      }
     } else if (kind === 'press' || kind === 'engrave') {
       c.add(this.add.rectangle(0, -hl / 2, 26, hl, 0x8a8a94));
       c.add(this.add.rectangle(0, 15, 110, 30, kind === 'engrave' ? 0x4a2a6a : 0x6a5a3a));
