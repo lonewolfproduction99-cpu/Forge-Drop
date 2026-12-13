@@ -107,9 +107,11 @@ Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenne
 
 | # | Asset | Final size | Draw at |
 | --- | --- | --- | --- |
-| 37 | Square cover / icon | 800×800 PNG or JPEG | 200×200 |
-| 38 | Portrait cover | 1080×1920 | 270×480 |
-| 39 | Landscape cover | 1920×1080 | 480×270 |
+| 37 | Square cover / icon (DONE, store/) | 800×800 PNG or JPEG | 200×200 |
+| 38 | Portrait cover (DONE, store/) | 1080×1920 | 270×480 |
+| 39 | Landscape cover (DONE, store/) | 1920×1080 | 480×270 |
+
+Covers are built by `tools/covers/*.py` (run `python3 tools/covers/sq.py`, `pt.py`, `ls.py`) from the in-game sprites and the developer's logo; the only things drawn by code are the stepped orange glow and the logo's dark outline. `store/` is not part of the game build: leave it out of the upload zip.
 
 ### Sounds
 
