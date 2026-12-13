@@ -27,7 +27,7 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: spark, machines, smelter, quench tank, bin (see "To draw"). No sound is synthesized any more.
+Still generated in code: nothing in the game art except the smelter glow (a soft light effect) and the flat progress-bar fill. No sound is synthesized any more.
 
 ## Code libraries (bundled in `lib/`, no CDN)
 
@@ -77,7 +77,7 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | # | Asset | File | Size | Notes |
 | --- | --- | --- | --- | --- |
 | 18 | Molten blob, 2nd frame | items/blob_2.png | 12×12 | Optional wobble frame for your blob |
-| 19 | Spark | fx/spark.png | 3×3 | White; tinted |
+| 19 | Spark (DONE, in game; also used for steam) | fx/spark.png | 3×3 | White; tinted |
 | 20 | Steam puff | fx/steam.png | 5×5 | For the quench (currently reuses the spark) |
 | 21 | Pour stream | fx/pour.png | 4×10 | Repeats down from the spout |
 
@@ -125,4 +125,5 @@ All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 | Chimney pipe, gantry post, hammer handle, hammer head, fold hammer head | machines/pipe.png (4×17), gantry_post.png (4×10), hammer_handle.png (5×10), hammer_head.png (34×14), fold_head.png (34×14); pipe, posts and handle repeat |
 | Press plate, engraver plate, press column | machines/press_plate.png (37×10), engrave_plate.png (37×10), press_column.png (9×10, repeats; shared by press and engraver) |
 | Quench tank and water | machines/quench_end.png (6×30, flipped for the right end), quench_mid.png (8×30, repeats), quench_water.png (8×19, repeats; drawn at 55% opacity so metal shows through) |
+| Spark | fx/spark.png (3×3 plus, light gray; tinted per effect; also the steam puff) |
 | Daily-reward slot, progress bar frame | ui/day.png (17×17, tinted), ui/bar.png (8×5, stretched; level goal and order bars) |

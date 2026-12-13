@@ -169,7 +169,7 @@ const ASSETS = {
     slab:  { file: 'assets/art/items/slab.png',     scale: 3 },  // developer's own art
     ingot: { file: 'assets/art/items/ingot.png',    scale: 3 },  // developer's own art
     gem:   { file: 'assets/art/items/gem.png',      scale: 2 },  // greatdocbrown CC0, made gray
-    spark: null,
+    spark: { file: 'assets/art/fx/spark.png', scale: 3 },  // developer's own art, 3x3 plus, light gray (tinted per effect)
     // UI (Kenney Pixel UI Pack + 1-Bit Pack, greatdocbrown icons; all CC0). White icons are tinted in code.
     panel:     { file: 'assets/art/ui/panel.png',     scale: 2 },  // 48x48 9-slice, 16 px corners
     button:    { file: 'assets/art/ui/button.png',    scale: 2 },  // 48x48 9-slice, 16 px corners
@@ -751,7 +751,7 @@ class Forge extends Phaser.Scene {
     else if (it.state === 'slab') { it.mult *= 1.5; this.setItemState(it, 'bar'); this.floatText(it.x, L.belts[1].y - 50, 'TEMPERED ×1.5', '#9fd0ff', 18); }
     const e = this.add.particles(it.x, L.belts[1].y - 20, 'spark', {
       speed: { min: 30, max: 90 }, angle: { min: 250, max: 290 }, lifespan: 700, gravityY: -80,
-      scale: { start: 2 / texScale('spark'), end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xdde6ee, emitting: false
+      scale: { start: FROM_FILE.has('spark') ? 5 : 2, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xdde6ee, emitting: false
     }).setDepth(9);
     e.explode(10); this.time.delayedCall(900, () => e.destroy());
     this.snd('quench');
@@ -1095,7 +1095,7 @@ class Forge extends Phaser.Scene {
   burst(x, y, color, n, up) {
     const e = this.add.particles(x, y, 'spark', {
       speed: { min: 80, max: 260 }, angle: up ? { min: 240, max: 300 } : { min: 200, max: 340 },
-      lifespan: 420, gravityY: 600, scale: { start: 1.2 / texScale('spark'), end: 0 }, tint: color, emitting: false
+      lifespan: 420, gravityY: 600, scale: { start: FROM_FILE.has('spark') ? 3 : 1.2, end: 0 }, tint: color, emitting: false
     }).setDepth(9);
     e.explode(n); this.time.delayedCall(700, () => e.destroy());
   }
