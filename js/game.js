@@ -195,6 +195,9 @@ const ASSETS = {
     press_column:  { file: 'assets/art/machines/press_column.png',  scale: 3 },  // developer's own art, 9x10, repeats (press + engraver)
     press_plate:   { file: 'assets/art/machines/press_plate.png',   scale: 3 },  // developer's own art, 37x10
     engrave_plate: { file: 'assets/art/machines/engrave_plate.png', scale: 3 },  // developer's own art, 37x10
+    quench_end:    { file: 'assets/art/machines/quench_end.png',    scale: 3 },  // developer's own art, 6x30, dark edge on the left (flipped for the right end)
+    quench_mid:    { file: 'assets/art/machines/quench_mid.png',    scale: 3 },  // developer's own art, 8x30, repeats sideways
+    quench_water:  { file: 'assets/art/machines/quench_water.png',  scale: 3 },  // developer's own art, 8x19, repeats sideways; shown see-through
     bin:          { file: 'assets/art/machines/bin.png',          scale: 3 },  // developer's own art, 40x24; text slot x8-31, y11-16
     gem_hopper:   { file: 'assets/art/machines/gem_hopper.png',   scale: 3 },  // developer's own art, 26x20; gem window x5-20, y4-9
     day:          { file: 'assets/art/ui/day.png',                scale: 3 },  // developer's own art, 17x17, light gray (tinted)
@@ -516,8 +519,17 @@ class Forge extends Phaser.Scene {
     const by = L.belts[1].y, [q0, q1] = L.quench;
     this.quenchX = (q0 + q1) / 2;
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x1c2e44); g.fillRect(q0 - 8, by - 34, q1 - q0 + 16, 90);
-    this.add.rectangle(this.quenchX, by - 4, q1 - q0, 56, 0x3a8ad0, 0.45).setDepth(6);
+    const tx = q0 - 8, tw = q1 - q0 + 16, ty = by - 34;
+    if (FROM_FILE.has('quench_end') && FROM_FILE.has('quench_mid')) {
+      // Ends are 18 px wide in game; the middle repeats between them (tank widths differ per forge).
+      this.add.image(tx, ty, 'quench_end').setOrigin(0).setScale(3).setDepth(2);
+      this.add.tileSprite(tx + 18, ty, tw - 36, 90, 'quench_mid').setOrigin(0).setTileScale(3).setDepth(2);
+      this.add.image(tx + tw, ty, 'quench_end').setOrigin(1, 0).setScale(3).setFlipX(true).setDepth(2);
+    } else { g.fillStyle(0x1c2e44); g.fillRect(tx, ty, tw, 90); }
+    if (FROM_FILE.has('quench_water')) {
+      // In front of the metal, so it is drawn see-through.
+      this.add.tileSprite(this.quenchX, by - 4, q1 - q0, 57, 'quench_water').setTileScale(3).setAlpha(0.55).setDepth(6);
+    } else this.add.rectangle(this.quenchX, by - 4, q1 - q0, 56, 0x3a8ad0, 0.45).setDepth(6);
     this.add.text(this.quenchX, by - 60, 'QUENCH', { fontFamily: FONT, fontSize: '20px', color: '#9fd0ff' }).setOrigin(0.5).setDepth(2);
   }
 
