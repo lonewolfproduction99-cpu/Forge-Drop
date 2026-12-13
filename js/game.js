@@ -183,6 +183,7 @@ const ASSETS = {
     sound_on:  { file: 'assets/art/ui/sound_on.png',  scale: 2 },
     sound_off: { file: 'assets/art/ui/sound_off.png', scale: 2 },
     belt:  { file: 'assets/art/machines/belt.png',  scale: 2, frame: 16 },  // VinnNo.0 CC0, 8 frames
+    belt_end: { file: 'assets/art/machines/belt_end.png', scale: 2, frame: 16 },  // same pack, "Conveyor Right", 8 frames; flipped for the left end
     smelter:      { file: 'assets/art/machines/smelter.png',      scale: 3 },  // developer's own art, 55x53; window x8-46, y8-39
     smelter_fill: { file: 'assets/art/machines/smelter_fill.png', scale: 3 },  // developer's own art, 40x32; surface on top
     gantry_bar:   { file: 'assets/art/machines/gantry_bar.png',   scale: 3 },  // developer's own art, 58x6; timer slot x6-51, y2-3
@@ -280,12 +281,21 @@ class Forge extends Phaser.Scene {
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     this.beltSprites = L.belts.map(b => {
-      const x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
+      let x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
       const bs = texScale('belt'), bh = FROM_FILE.has('belt') ? ASSETS.images.belt.frame * bs : 26;
+      const ends = FROM_FILE.has('belt_end') && FROM_FILE.has('belt');
+      if (ends) { const cw = bh, w2 = Math.round(w / cw) * cw; x += (w - w2) / 2; w = w2; }  // whole tiles, same centre
       const t = this.add.tileSprite(x + w / 2, b.y + bh / 2, w, bh, 'belt', 0).setDepth(3).setTileScale(bs);
-      const r = this.add.graphics().setDepth(3);
-      r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + bh / 2, bh / 2 + 1); r.fillCircle(x + w, b.y + bh / 2, bh / 2 + 1);
-      r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + bh / 2, 5); r.fillCircle(x + w, b.y + bh / 2, 5);
+      if (ends) {
+        // Rounded end pieces from the same pack, animated in step with the belt (see update()).
+        // Each end piece covers the first / last tile of the belt exactly.
+        t.ends = [this.add.sprite(x + bh / 2, b.y + bh / 2, 'belt_end', 0).setScale(bs).setFlipX(true).setDepth(3),
+                  this.add.sprite(x + w - bh / 2, b.y + bh / 2, 'belt_end', 0).setScale(bs).setDepth(3)];
+      } else {
+        const r = this.add.graphics().setDepth(3);
+        r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + bh / 2, bh / 2 + 1); r.fillCircle(x + w, b.y + bh / 2, bh / 2 + 1);
+        r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + bh / 2, 5); r.fillCircle(x + w, b.y + bh / 2, 5);
+      }
       return t;
     });
 
@@ -615,6 +625,8 @@ class Forge extends Phaser.Scene {
       this.beltSprites.forEach((t, i) => {
         const f = ((Math.floor(this.beltPhase) * L.belts[i].dir) % n + n) % n;
         t.setFrame(f);
+        // The left end is mirrored, so it steps through its frames backwards to turn the same way.
+        if (t.ends) { t.ends[0].setFrame((n - f) % n); t.ends[1].setFrame(f); }
       });
     } else this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
 

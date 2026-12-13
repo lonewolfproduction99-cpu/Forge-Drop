@@ -8,7 +8,7 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Asset | Folder | Source | License | Credit | Status |
 | --- | --- | --- | --- | --- | --- |
 | Crucibles, bars/ingots, sparks, workshop tiles | art/items, art/fx, art/bg | Blacksmith assets, kanmandev: https://kanmandev.itch.io/blacksmith | Free; commercial + edits OK; no reselling | Not required (page has no AI statement) | Not used: slab/bar is now the developer's own art. Only the free BlacksmithDemo.zip was available (Full pack is paid) |
-| Conveyor belt, side view, 8 frames | art/machines | Simple Conveyor Belt, VinnNo.0: https://opengameart.org/content/simple-conveyor-belt | CC0 | No | In: `machines/belt.png` = `Conveyor Middle.png`, 8 frames of 16×16, animated |
+| Conveyor belt, side view, 8 frames | art/machines | Simple Conveyor Belt, VinnNo.0: https://opengameart.org/content/simple-conveyor-belt | CC0 | No | In: `machines/belt.png` = `Conveyor Middle.png`, `machines/belt_end.png` = `Conveyor Right.png` (flipped for the left end); 8 frames of 16×16, animated |
 | Gems, coins, stars | art/items | Coins & Gems & Chests & More, greatdocbrown: https://greatdocbrown.itch.io/coins-gems-etc | CC0 | No | In: `items/gem.png` = small cyan gem, converted to gray for tinting |
 | Ingot icons (backup) | art/items | CC0 Ingot Icons, AntumDeluge: https://opengameart.org/content/cc0-ingot-icons | CC0 | No | Not used: ingot is now the developer's own art |
 | UI panels & buttons | art/ui | Pixel UI Pack, Kenney (OpenGameArt mirror): https://opengameart.org/content/pixel-ui-pack | CC0 | No | In: `ui/panel.png` = 9-Slice/Ancient/brown.png, `ui/button.png` = 9-Slice/Colored/grey.png (48×48, 16 px corners, tinted in code) |
@@ -64,7 +64,7 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | 13 | Quench tank, ends + middle | machines/quench_end.png, quench_mid.png | end 6×30, middle 8×30 | Tank widths differ per forge (136–176 px in game), so the middle repeats |
 | 14 | Quench water front | machines/quench_water.png | 8×19 | See-through; repeats; sits in front of the metal |
 | 15 | Cash-out bin (DONE, in game) | machines/bin.png | 40×24 | The game writes "CASH OUT" on it |
-| 16 | Belt end caps | machines/belt_cap.png | 8×16 | Optional; covers the belt ends (now code circles) |
+| 16 | Belt end caps (not needed: covered by the CC0 conveyor pack) | machines/belt_cap.png | 8×16 | Optional; covers the belt ends (now code circles) |
 
 ### 2. Background
 
