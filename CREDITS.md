@@ -40,7 +40,7 @@ Still generated in code: no art. Only plain fills remain (solid background colou
 
 `assets/art/items/blob.png`, `slab.png`, `ingot.png`: brightened copies so tints read true; `*_original.png` are the untouched drawings.
 
-Last code-drawn pieces replaced: `fx/pour.png` (pour stream, 4×8), `ui/bar_fill.png` (6×3), `ui/toast.png` (15×15 9-slice), `fx/glow.png` (smelter glow; `glow_original.png` is the 107×107 canvas, trimmed to 99×100), `ui/panel_strip.png` (24×72).
+Last code-drawn pieces replaced: `fx/pour.png` (pour stream, 4×8), `ui/bar_fill.png` (6×3), `ui/toast.png` (15×15 9-slice), `fx/glow.png` (smelter glow, 107×107), `ui/panel_strip.png` (24×72).
 
 ## To draw (Pixilart, size = in-game ÷ 3, anti-aliasing off, transparent PNG)
 
