@@ -2,13 +2,15 @@
 const W = 720, H = 1280;
 const MAX_LV = 8, REFORGE_LV = 5, MAXCOMBO = 20;
 const SMELT = { x: 110, y: 250 };
-const BIN = { x: 650, y: 1020 };
+const BIN = { x: 660, y: 1000 };       // cash-out bin (end of the last main belt, lever on 'cash')
+const REFBIN = { x: 75, y: 1000 };     // refined bin (end of the refinery belt)
+const REF = { y: 1010, end: 150, unlock: 5, gh: 95 };   // refinery belt under the last belt; unlocks at forge LV 5
 
 // ---------- forge layouts ----------
 const STD_BELTS = [
   { y: 410, x0: 100, x1: 640, dir: 1 },
-  { y: 670, x0: 640, x1: 80, dir: -1 },
-  { y: 930, x0: 80, x1: 640, dir: 1 },
+  { y: 650, x0: 640, x1: 80, dir: -1 },
+  { y: 870, x0: 80, x1: 640, dir: 1 },
 ];
 const FORGES = [
   { name: 'IRON WORKS', short: 'Iron Works', mult: 1, intro: 'Hammer, quench, gem, press.',
@@ -17,16 +19,16 @@ const FORGES = [
     stations: [
       { kind: 'hammer', x: 340, belt: 0, gh: 212 },
       { kind: 'gem', x: 170, belt: 1, gh: 150, unlock: 3 },
-      { kind: 'press', x: 480, belt: 2, gh: 180 },
+      { kind: 'press', x: 480, belt: 2, gh: 145 },
     ] },
   { name: 'COPPER CANYON', short: 'Copper Canyon', mult: 12, intro: 'Adds the FOLD HAMMER: strike hot slabs again to fold them (×1.5). Shorter last belt.',
     pal: { bg: 0x10161a, brick: 0x1b2a2c, glow: 0x2ad0b0, accent: '#9ff0d8' },
-    belts: [STD_BELTS[0], STD_BELTS[1], { y: 930, x0: 80, x1: 560, dir: 1 }], quench: [380, 540], combo: [520, 545],
+    belts: [STD_BELTS[0], STD_BELTS[1], { y: 870, x0: 80, x1: 560, dir: 1 }], quench: [380, 540], combo: [520, 545],
     stations: [
       { kind: 'hammer', x: 280, belt: 0, gh: 212 },
       { kind: 'fold', x: 500, belt: 0, gh: 120, unlock: 2 },
       { kind: 'gem', x: 200, belt: 1, gh: 150, unlock: 3 },
-      { kind: 'press', x: 250, belt: 2, gh: 180 },
+      { kind: 'press', x: 250, belt: 2, gh: 145 },
     ] },
   { name: 'STARMETAL FOUNDRY', short: 'Starmetal Foundry', mult: 150, intro: 'Fold hammer plus the ENGRAVER: stamp finished ingots again for ×1.5.',
     pal: { bg: 0x140f1e, brick: 0x221a32, glow: 0xa05aff, accent: '#d8b8ff' },
@@ -35,8 +37,8 @@ const FORGES = [
       { kind: 'hammer', x: 280, belt: 0, gh: 212 },
       { kind: 'fold', x: 490, belt: 0, gh: 120, unlock: 2 },
       { kind: 'gem', x: 330, belt: 1, gh: 150, unlock: 3 },
-      { kind: 'press', x: 250, belt: 2, gh: 180 },
-      { kind: 'engrave', x: 490, belt: 2, gh: 160, unlock: 4 },
+      { kind: 'press', x: 250, belt: 2, gh: 145 },
+      { kind: 'engrave', x: 490, belt: 2, gh: 140, unlock: 4 },
     ] },
 ];
 const KIND = {
@@ -45,11 +47,14 @@ const KIND = {
   gem:     { name: 'GEM SETTER',  bar: 0x3ef0ff, fx: 0x3ef0ff, txt: 'GEM SET ×2',    col: '#9ff6ff', snd: 1200, sfx: 'gem',    speed: 1.35 },
   press:   { name: 'STAMP PRESS', bar: 0xffd24a, fx: 0xffe08a, txt: 'STAMPED ×3',    col: '#ffe08a', snd: 330,  sfx: 'press',  speed: 1.15 },
   engrave: { name: 'ENGRAVER',    bar: 0xc07aff, fx: 0xd8b8ff, txt: 'ENGRAVED ×1.5', col: '#e0c8ff', snd: 520,  sfx: 'press',  speed: 1.25 },
+  // Refinery (4th belt, behind the lever): only gold ingots can be refined.
+  polish:  { name: 'POLISHER',    bar: 0xd8dce6, fx: 0xffffff, txt: 'POLISHED ×1.5', col: '#f0f4ff', snd: 700,  sfx: 'gem',    speed: 1.2 },
+  plate:   { name: 'GOLD PLATER', bar: 0xffd24a, fx: 0xffe08a, txt: 'PLATED ×2',     col: '#ffe08a', snd: 400,  sfx: 'press',  speed: 1.3 },
 };
 const UPG = [
   // max = the level where the effect hits its limit (see pourInterval, cycleFor, beltSpeed). Grade has no cap.
   { id: 'smelt',  name: 'SMELTER',     desc: 'Pour faster',   base: 5,  max: 12 },
-  { id: 'hammer', name: 'MACHINES',    desc: 'Strike faster', base: 20, max: 14 },
+  { id: 'hammer', name: 'MACHINES',    desc: 'Strike faster', base: 20, max: 23 },
   { id: 'grade',  name: 'METAL GRADE', desc: '+10% worth',    base: 40 },
   { id: 'belt',   name: 'CONVEYOR',    desc: 'Move faster',   base: 30, max: 21 },
 ];
@@ -72,11 +77,11 @@ const ACH = [
 
 // ---------- save data ----------
 const KEY = 'forgedrop_v1';
-const freshUpg = () => ({ smelt: 0, hammer: 0, grade: 0, belt: 0 });
+const freshUpg = () => ({ smelt: 0, hammer: 0, grade: 0, belt: 0, sort: 0 });   // sort = Auto-Sorter bought (0/1)
 const freshStats = () => ({ ingots: 0, gems: 0, taps: 0, bestCombo: 0, orders: 0, upgrades: 0, reforges: 0 });
 let S = { cash: 0, level: 1, levelEarned: 0, runEarned: 0, upg: freshUpg(), last: Date.now(), rate: 0,
           stars: 0, boostEnd: 0, boostReady: 0, lastDay: '', streak: 0, order: null,
-          forge: 0, mastered: 0, stats: freshStats(), ach: [], muted: false };
+          forge: 0, mastered: 0, stats: freshStats(), ach: [], muted: false, lever: 'cash', autoOn: true };
 // Saves go through Playgama Bridge storage (the platform picks local or cloud), never localStorage.
 // SAVED holds what bridge.storage returned at startup; load() merges it over the defaults.
 const BR = window.bridge || null;
@@ -118,20 +123,32 @@ const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.g
 // gradeGrowth / gradeMult: Metal Grade price ×N and metal worth ×N per level. goalBase / goalGrowth: level goals.
 // goalBase / goalGrowth are per forge (Iron Works, Copper Canyon, Starmetal), before the forge's value multiplier. orderReward: an order pays this share of the level goal.
 // starDiv: Forge Stars on reforge = floor(sqrt(run earnings / (starDiv × forge mult × goalBase / 500))): ~13 / 17 / 22 stars at mastery.
-const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: [500, 1500, 2500], goalGrowth: [5.3, 6.0, 6.6], orderReward: 0.15, starDiv: 100000 };
+const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: [500, 1500, 2500], goalGrowth: [5.3, 6.0, 6.6], orderReward: 0.15, starDiv: 200000,
+  machGrowth: 2.6,   // extra price growth for Machines levels past 14 (the 'keep up with the belt' levels)
+  refGoal: 1.6 };    // goals grow this much more per level from the refinery level (LV5) on
 let L = FORGES[0];
 const isMaxed      = u => u.max != null && S.upg[u.id] >= u.max;
 const pourInterval = () => Math.max(0.35, BAL.pourStart * Math.pow(0.88, S.upg.smelt));
-const cycleFor     = k => Math.max(0.55, 2.4 * Math.pow(0.9, S.upg.hammer)) * KIND[k].speed;
+// Machines Lv 0-14 work exactly as before (recharge 2.4 s -> 0.55 s, then a 0.31 s slam).
+// Lv 15-23 are the 'keep up' levels: recharge keeps dropping and the slam gets quicker, so at Lv 23
+// even the slowest machine (gem setter) strikes every piece at top Conveyor + Smelter speed.
+const MACH_KEEP = 14;
+const cycleFor     = k => (S.upg.hammer <= MACH_KEEP ? 2.4 * Math.pow(0.9, S.upg.hammer)
+                          : Math.max(0.13, 2.4 * Math.pow(0.9, MACH_KEEP) * Math.pow(0.852, S.upg.hammer - MACH_KEEP))) * KIND[k].speed;
+const strikeAnim   = () => 1 - 0.6 * Math.min(1, Math.max(0, S.upg.hammer - MACH_KEEP) / 9);   // 1 = full slam, 0.4 at Lv 23
 const bonusMult    = () => (1 + 0.1 * S.stars) * (1 + 0.25 * S.mastered) * (1 + 0.02 * S.ach.length);
 const gradeValue   = () => Math.pow(BAL.gradeMult, S.upg.grade);
 const baseValue    = () => gradeValue() * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
 const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
-const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id]) * L.mult);
-const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * L.mult);
+const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id])
+  * (u.id === 'hammer' ? Math.pow(BAL.machGrowth, Math.max(0, S.upg.hammer - MACH_KEEP)) : 1) * L.mult);
+const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * Math.pow(BAL.refGoal, Math.max(0, S.level - REF.unlock + 1)) * L.mult);
 const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (BAL.starDiv * L.mult * BAL.goalBase[S.forge] / 500)));
 const boosted      = () => Date.now() < S.boostEnd;
 const canNextForge = () => S.mastered > S.forge && S.forge < FORGES.length - 1;
+const refineOpen   = () => S.level >= REF.unlock;
+// Auto-Sorter: one-time buy per run, about half the LV 5 goal.
+const sortCost     = () => Math.ceil(BAL.goalBase[S.forge] * Math.pow(BAL.goalGrowth[S.forge], REF.unlock - 1) * L.mult * 0.5);
 
 function fmt(n) {
   if (n < 10) return n.toFixed(1).replace(/\.0$/, '');
@@ -288,7 +305,11 @@ class Forge extends Phaser.Scene {
     this.drawBackground();
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
-    this.beltSprites = L.belts.map(b => {
+    // Main belts + the refinery belt (index 3), which starts under the lever at the end of the last belt.
+    const last = L.belts[L.belts.length - 1];
+    this.refStart = last.x1 - 80;
+    this.belts = L.belts.concat([{ y: REF.y, x0: this.refStart, x1: REF.end, dir: -1, refine: true }]);
+    this.beltSprites = this.belts.map(b => {
       let x = Math.min(b.x0, b.x1) - 20, w = Math.abs(b.x1 - b.x0) + 40;
       const bs = texScale('belt'), bh = FROM_FILE.has('belt') ? ASSETS.images.belt.frame * bs : 26;
       const ends = FROM_FILE.has('belt_end') && FROM_FILE.has('belt');
@@ -304,13 +325,18 @@ class Forge extends Phaser.Scene {
         r.fillStyle(0x55555f, 1); r.fillCircle(x, b.y + bh / 2, bh / 2 + 1); r.fillCircle(x + w, b.y + bh / 2, bh / 2 + 1);
         r.fillStyle(0x2a2a30, 1); r.fillCircle(x, b.y + bh / 2, 5); r.fillCircle(x + w, b.y + bh / 2, 5);
       }
+      t.parts = [t].concat(t.ends || []);
       return t;
     });
 
     this.buildSmelter();
     this.buildQuench();
-    this.stations = L.stations.map(d => this.buildStation(d));
+    this.stations = L.stations.concat([
+      { kind: 'polish', x: this.refStart - 110, belt: 3, gh: REF.gh, unlock: REF.unlock, ref: true },
+      { kind: 'plate',  x: this.refStart - 280, belt: 3, gh: REF.gh, unlock: REF.unlock, ref: true },
+    ]).map(d => this.buildStation(d));
     this.buildBin();
+    this.buildRefinery();
     this.buildHUD();
     this.buildOrderCard();
     this.buildActionButtons();
@@ -457,39 +483,40 @@ class Forge extends Phaser.Scene {
 
   buildStation(d) {
     const { kind, x, gh } = d, K = KIND[kind];
-    const by = L.belts[d.belt].y;
-    const g = this.add.graphics().setDepth(2);
+    const by = this.belts[d.belt].y;
+    const g = this.add.graphics().setDepth(2), parts = [];
     if (FROM_FILE.has('gantry_post')) {
-      for (const px of [x - 80, x + 68]) this.add.tileSprite(px, by - gh, 12, gh, 'gantry_post').setOrigin(0).setTileScale(3).setDepth(2);
+      for (const px of [x - 80, x + 68]) parts.push(this.add.tileSprite(px, by - gh, 12, gh, 'gantry_post').setOrigin(0).setTileScale(3).setDepth(2));
     } else { g.fillStyle(0x3a3a42); g.fillRect(x - 80, by - gh, 12, gh); g.fillRect(x + 68, by - gh, 12, gh); }
-    const label = this.add.text(x, by - gh - 32, K.name, { fontFamily: FONT, fontSize: '20px', color: K.col, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(8);
+    // Refinery machines sit right under the last belt, so their name goes under their own belt.
+    const label = this.add.text(x, d.ref ? by + 42 : by - gh - 32, K.name, { fontFamily: FONT, fontSize: '20px', color: K.col, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(8);
     let bar;
     if (FROM_FILE.has('gantry_bar')) {
       // Beam art (58x6) centred on the machine; the timer fills its dark slot (art x 6-51, y 2-3).
       const bx = x - 87, byy = by - gh - 13;
-      g.setDepth(2); this.add.image(bx, byy, 'gantry_bar').setOrigin(0).setScale(3).setDepth(2);
+      g.setDepth(2); parts.push(this.add.image(bx, byy, 'gantry_bar').setOrigin(0).setScale(3).setDepth(2));
       bar = this.fillBar(bx + 6 * 3, byy + 2 * 3, 46 * 3, 2 * 3, K.bar, 0).setDepth(3);
     } else {
       g.fillRect(x - 86, by - gh - 12, 172, 16);
       this.add.rectangle(x, by - gh - 4, 140, 7, 0x111111).setDepth(3);
       bar = this.add.rectangle(x - 70, by - gh - 4, 140, 7, K.bar).setOrigin(0, 0.5).setDepth(3);
     }
-    const rest = by - Math.min(150, gh - 25), hl = Math.max(40, gh - 100);
+    const rest = d.ref ? by - 90 : by - Math.min(150, gh - 25), hl = d.ref ? 30 : Math.max(40, gh - 100);
     const c = this.add.container(x, rest).setDepth(7);
     let slamY = by - 60;
-    if (kind === 'hammer' || kind === 'fold') {
+    if (kind === 'hammer' || kind === 'fold' || kind === 'polish') {
       if (FROM_FILE.has('hammer_handle')) c.add(this.add.tileSprite(0, -hl / 2, 15, hl, 'hammer_handle').setTileScale(3));
       else c.add(this.add.rectangle(0, -hl / 2, 14, hl, 0x7a4e2c));
-      const hk = kind === 'fold' ? 'fold_head' : 'hammer_head';
+      const hk = kind === 'polish' ? (FROM_FILE.has('polish_head') ? 'polish_head' : 'fold_head') : kind === 'fold' ? 'fold_head' : 'hammer_head';
       if (FROM_FILE.has(hk)) c.add(this.add.image(0, 0, hk).setOrigin(0.5, 0).setScale(3));
       else {
         c.add(this.add.rectangle(0, 20, 100, 40, kind === 'fold' ? 0x3a5a7a : 0x55555e));
         c.add(this.add.rectangle(0, 4, 100, 8, kind === 'fold' ? 0x6ad0ff : 0x7a7a84));
       }
-    } else if (kind === 'press' || kind === 'engrave') {
+    } else if (kind === 'press' || kind === 'engrave' || kind === 'plate') {
       if (FROM_FILE.has('press_column')) c.add(this.add.tileSprite(0, -hl / 2, 27, hl, 'press_column').setTileScale(3));
       else c.add(this.add.rectangle(0, -hl / 2, 26, hl, 0x8a8a94));
-      const pk = kind === 'engrave' ? 'engrave_plate' : 'press_plate';
+      const pk = kind === 'plate' ? (FROM_FILE.has('plater_plate') ? 'plater_plate' : 'press_plate') : kind === 'engrave' ? 'engrave_plate' : 'press_plate';
       if (FROM_FILE.has(pk)) c.add(this.add.image(0, 0, pk).setOrigin(0.5, 0).setScale(3));
       else {
         c.add(this.add.rectangle(0, 15, 110, 30, kind === 'engrave' ? 0x4a2a6a : 0x6a5a3a));
@@ -509,7 +536,8 @@ class Forge extends Phaser.Scene {
     }
     const lockTxt = this.add.text(x, by - 70, 'UNLOCKS\nAT LV ' + (d.unlock || 1), { fontFamily: FONT, fontSize: '18px', color: '#ffffff', align: 'center', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(8).setVisible(false);
     const lockIcon = this.add.image(x, by - 128, 'lock').setScale(texScale('lock') * 2).setDepth(8).setVisible(false);
-    const st = { kind, x, belt: d.belt, unlock: d.unlock || 1, c, bar, rest, slamY, timer: 0, busy: false, locked: false, g, label, lockTxt, lockIcon };
+    if (d.ref) { lockTxt.setVisible(false); lockIcon.setVisible(false); }
+    const st = { kind, x, belt: d.belt, unlock: d.unlock || 1, ref: !!d.ref, c, bar, rest, slamY, timer: 0, busy: false, locked: false, g, label, lockTxt, lockIcon, parts };
     const z = this.add.zone(x, by - gh / 2 - 20, 180, gh + 10).setInteractive({ useHandCursor: true });
     z.on('pointerdown', () => { if (!st.locked) { this.strike(st, true); this.tapped(); } });
     return st;
@@ -521,16 +549,32 @@ class Forge extends Phaser.Scene {
       st.locked = S.level < st.unlock;
       const a = st.locked ? 0.3 : 1;
       st.c.setAlpha(a); st.g.setAlpha(a); st.label.setAlpha(a); st.bar.setAlpha(a);
+      if (st.ref) { st.parts.forEach(o => o.setAlpha(a)); if (was && !st.locked) this.burst(st.x, this.belts[st.belt].y - 60, KIND[st.kind].fx, 20); continue; }
       st.lockTxt.setVisible(st.locked); st.lockIcon.setVisible(st.locked && this.textures.exists('lock'));
       if (was && !st.locked) {
-        this.burst(st.x, L.belts[st.belt].y - 100, KIND[st.kind].fx, 24);
+        this.burst(st.x, this.belts[st.belt].y - 100, KIND[st.kind].fx, 24);
         this.modal('NEW MACHINE!', KIND[st.kind].name + ' unlocked.\n' + this.kindHelp(st.kind) + '\nTap it to time the strike.', [{ label: 'NICE!' }]);
       }
+    }
+    // Refinery belt, lever and refined bin follow the forge level too.
+    const open = refineOpen(), wasOpen = this.refOpen;
+    this.refOpen = open;
+    const a = open ? 1 : 0.3;
+    this.beltSprites[3].parts.forEach(o => o.setAlpha(a));
+    this.refParts.forEach(o => o.setAlpha(a));
+    this.refLock.setVisible(!open);
+    this.setLever(open ? S.lever : 'cash', true);
+    if (this.sortBtn) this.layoutButtons();
+    if (wasOpen === false && open) {
+      this.burst(this.lever.x, this.lever.y - 30, 0xffd24a, 24);
+      this.modal('REFINERY UNLOCKED!', 'Flip the LEVER at the end of the last belt.\n' +
+        'Pointing left: metal goes to the refinery,\nwhere the POLISHER (×1.5) and GOLD PLATER (×2)\nmake gold ingots worth up to ×3.\n' +
+        'Only gold ingots can be refined:\nanything else sent there is SCRAPPED.\nPointing right: cash out as before.', [{ label: 'GOT IT' }], null, { size: 20 });
     }
   }
 
   kindHelp(k) {
-    return { gem: 'Drops gems into cooled metal: ×2.', fold: 'Strikes hot slabs again to fold them: ×1.5.', engrave: 'Engraves finished ingots: ×1.5.', hammer: '', press: '' }[k];
+    return { gem: 'Drops gems into cooled metal: ×2.', fold: 'Strikes hot slabs again to fold them: ×1.5.', engrave: 'Engraves finished ingots: ×1.5.', hammer: '', press: '', polish: 'Polishes refined gold ingots: ×1.5.', plate: 'Gold-plates polished ingots: ×2.' }[k];
   }
 
   buildQuench() {
@@ -608,34 +652,58 @@ class Forge extends Phaser.Scene {
   }
 
   buildActionButtons() {
-    const mk = (x, color, cb) => {
-      const c = this.add.container(x, 1018).setDepth(19);
-      const bg = this.nine(0, 0, 180, 66, 'button', color);
-      const t = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#ffffff', align: 'center', stroke: '#1a0a00', strokeThickness: 3 }).setOrigin(0.5);
-      const h = this.add.rectangle(0, 0, 180, 66, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', cb);
+    // One row along the top of the upgrade panel, in the same columns as the cards.
+    const mk = (color, cb) => {
+      const c = this.add.container(0, 1089).setDepth(19);
+      const bg = this.nine(0, 0, 168, 42, 'button', color);
+      const t = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', align: 'center', stroke: '#1a0a00', strokeThickness: 3 }).setOrigin(0.5);
+      const h = this.add.rectangle(0, 0, 168, 42, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', cb);
       c.add([bg, t, h]);
       return { c, bg, t };
     };
-    this.boostBtn = mk(100, 0x9a3aaa, () => this.tryBoost());
-    this.boostBtn.t.setX(14);
-    this.boostBtn.c.add(this.add.image(-66, 0, 'ad').setScale(texScale('ad')).setTint(0xffd0f4));
-    // No rewarded ads on this platform: hide the button (and the offline 2× option).
-    this.reforgeBtn = mk(290, 0x2a7a8a, () => this.tryReforge());
-    this.forgeBtn = mk(480, 0xaa5a20, () => this.tryNextForge());
-    if (!ADS.rewarded()) { this.boostBtn.c.setVisible(false); this.reforgeBtn.c.setX(150); this.forgeBtn.c.setX(380); }
+    this.boostBtn = mk(0x9a3aaa, () => this.tryBoost());
+    this.boostBtn.t.setX(12);
+    this.boostBtn.c.add(this.add.image(-64, 0, 'ad').setScale(texScale('ad') * 0.8).setTint(0xffd0f4));
+    this.reforgeBtn = mk(0x2a7a8a, () => this.tryReforge());
+    this.forgeBtn = mk(0xaa5a20, () => this.tryNextForge());
+    this.sortBtn = mk(0x6a6a7a, () => this.trySort());
+    // No rewarded ads on this platform: hide the boost button (and the offline 2× option).
+    this.boostBtn.c.setVisible(ADS.rewarded());
+    this.layoutButtons();
+  }
+
+  layoutButtons() {
+    this.sortBtn.c.setVisible(!!this.refOpen);
+    const vis = [this.boostBtn, this.reforgeBtn, this.forgeBtn, this.sortBtn].filter(b => b.c.visible);
+    vis.forEach((b, i) => b.c.setX(W / 2 + (i - (vis.length - 1) / 2) * 176));
+  }
+
+  // Auto-Sorter: buy once, then tap to switch it on/off.
+  trySort() {
+    if (!S.upg.sort) {
+      const c = sortCost();
+      if (S.cash < c) { this.snd('error'); this.toast('Auto-Sorter costs $' + fmt(c)); return; }
+      S.cash -= c; S.upg.sort = 1; S.autoOn = true;
+      this.burst(this.sortBtn.c.x, this.sortBtn.c.y, 0x7dff8a, 14);
+      this.toast('Auto-Sorter: gold ingots refine, the rest cash out');
+    } else {
+      S.autoOn = !S.autoOn;
+      this.toast(S.autoOn ? 'Auto-Sorter ON' : 'Auto-Sorter OFF: lever is yours');
+    }
+    this.snd('click', { rate: 1.1 }); this.refreshHUD(); save();
   }
 
   buildPanel() {
     if (FROM_FILE.has('panel_strip')) this.add.tileSprite(0, 1064, W, 216, 'panel_strip').setOrigin(0).setTileScale(3).setDepth(10);
     else this.add.rectangle(W / 2, 1172, W, 216, 0x0e0908).setDepth(10);
     this.btns = UPG.map((u, i) => {
-      const c = this.add.container(12 + i * 176 + 84, 1172).setDepth(11);
-      const bg = this.nine(0, 0, 168, 188, 'panel', 0x909090);
-      const name = this.add.text(0, -66, u.name, { fontFamily: FONT, fontSize: '17px', color: L.pal.accent }).setOrigin(0.5);
-      const desc = this.add.text(0, -36, u.desc, { fontFamily: FONT, fontSize: '16px', color: '#c8b090' }).setOrigin(0.5);
-      const lvl = this.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '18px', color: '#ffffff' }).setOrigin(0.5);
-      const cost = this.add.text(0, 50, '', { fontFamily: FONT, fontSize: '26px', color: '#7dff8a' }).setOrigin(0.5);
-      const h = this.add.rectangle(0, 0, 168, 188, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(u, c));
+      const c = this.add.container(12 + i * 176 + 84, 1191).setDepth(11);
+      const bg = this.nine(0, 0, 168, 148, 'panel', 0x909090);
+      const name = this.add.text(0, -54, u.name, { fontFamily: FONT, fontSize: '17px', color: L.pal.accent }).setOrigin(0.5);
+      const desc = this.add.text(0, -30, u.desc, { fontFamily: FONT, fontSize: '16px', color: '#c8b090' }).setOrigin(0.5);
+      const lvl = this.add.text(0, -4, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '18px', color: '#ffffff' }).setOrigin(0.5);
+      const cost = this.add.text(0, 38, '', { fontFamily: FONT, fontSize: '26px', color: '#7dff8a' }).setOrigin(0.5);
+      const h = this.add.rectangle(0, 0, 168, 148, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(u, c));
       c.add([bg, name, desc, lvl, cost, h]);
       return { u, c, bg, lvl, cost };
     });
@@ -654,12 +722,12 @@ class Forge extends Phaser.Scene {
       this.beltPhase = (this.beltPhase || 0) + sp * dt / texScale('belt');
       const n = this.textures.get('belt').frameTotal - 1;
       this.beltSprites.forEach((t, i) => {
-        const f = ((Math.floor(this.beltPhase) * L.belts[i].dir) % n + n) % n;
+        const f = ((Math.floor(this.beltPhase) * this.belts[i].dir) % n + n) % n;
         t.setFrame(f);
         // The left end is mirrored, so it steps through its frames backwards to turn the same way.
         if (t.ends) { t.ends[0].setFrame((n - f) % n); t.ends[1].setFrame(f); }
       });
-    } else this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
+    } else this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * this.belts[i].dir; });
 
     for (const st of this.stations) {
       if (st.locked) { this.setFill(st.bar, 0); continue; }
@@ -670,7 +738,7 @@ class Forge extends Phaser.Scene {
 
     for (const it of this.items.slice()) {
       if (it.mode === 'belt') {
-        const b = L.belts[it.belt];
+        const b = this.belts[it.belt];
         const prevX = it.x;
         it.x += sp * dt * b.dir;
         it.y = b.y - this.halfH(it);
@@ -729,32 +797,103 @@ class Forge extends Phaser.Scene {
 
   dropNext(it) {
     it.mode = 'fall';
-    if (it.belt < L.belts.length - 1) {
+    const lastMain = L.belts.length - 1;
+    if (it.belt < lastMain) {
       it.belt++;
-      this.tweens.add({ targets: it, y: L.belts[it.belt].y - this.halfH(it), duration: 300, ease: 'Quad.easeIn',
+      this.tweens.add({ targets: it, y: this.belts[it.belt].y - this.halfH(it), duration: 300, ease: 'Quad.easeIn',
+        onComplete: () => { if (it.active) it.mode = 'belt'; } });
+    } else if (it.belt === lastMain && this.refOpen && this.leverFor(it) === 'refine') {
+      // Lever points left: down onto the refinery belt. Only gold ingots can be refined.
+      it.belt = lastMain + 1;
+      if (it.state !== 'ingot') {
+        it.scrap = true; it.mult *= 0.1; it.setTint(0x5a5a5a);
+        if (it.gemSprite) it.gemSprite.setAlpha(0.4);
+        this.floatText(this.refStart, REF.y - 70, 'SCRAP!', '#ff6a5a', 22);
+        this.snd('miss');
+      }
+      this.tweens.add({ targets: it, x: this.refStart, y: REF.y - this.halfH(it), duration: 320, ease: 'Quad.easeIn',
         onComplete: () => { if (it.active) it.mode = 'belt'; } });
     } else {
-      this.tweens.add({ targets: it, x: BIN.x, y: BIN.y - 10, duration: 300, ease: 'Quad.easeIn', onComplete: () => this.cashOut(it) });
+      const B = it.belt > lastMain ? REFBIN : BIN;
+      this.tweens.add({ targets: it, x: B.x, y: B.y - 10, duration: 300, ease: 'Quad.easeIn', onComplete: () => this.cashOut(it) });
     }
+  }
+
+  // Where the lever sends this piece. With the Auto-Sorter on it flips itself: gold ingots left, the rest right.
+  leverFor(it) {
+    if (S.upg.sort && S.autoOn) { const d = it.state === 'ingot' ? 'refine' : 'cash'; if (d !== S.lever) { S.lever = d; this.setLever(d); } return d; }
+    return S.lever;
+  }
+
+  // ---------- refinery: lever + refined bin ----------
+  buildRefinery() {
+    const last = L.belts[L.belts.length - 1];
+    this.refParts = [];
+    // Refined bin at the end of the refinery belt (bin art, tinted silver-white).
+    const rb = this.add.container(REFBIN.x, REFBIN.y).setDepth(8);
+    let ty = 10;
+    if (FROM_FILE.has('bin')) { rb.add(this.add.image(0, 0, FROM_FILE.has('refined_bin') ? 'refined_bin' : 'bin').setScale(3).setTint(FROM_FILE.has('refined_bin') ? 0xffffff : 0xe8ecff)); ty = -36 + 14 * 3; }
+    else { const g = this.add.graphics(); g.fillStyle(0x4a4a5a); g.fillRect(-60, -35, 120, 70); g.fillStyle(0xd8dce6); g.fillRect(-60, -35, 120, 5); rb.add(g); }
+    rb.add(this.add.text(0, ty, 'REFINED', { fontFamily: FONT, fontSize: '15px', color: '#f0f4ff' }).setOrigin(0.5));
+    this.refBinC = rb; this.refParts.push(rb);
+    // Lever just past the end of the last belt, between the cash bin (right) and the refinery belt (left).
+    const lx = last.x1 - 45, ly = 958;
+    const lv = this.add.container(lx, ly).setDepth(9);
+    if (FROM_FILE.has('lever_base') && FROM_FILE.has('lever_handle')) {
+      this.leverArm = this.add.image(0, 0, 'lever_handle').setOrigin(0.5, 1).setScale(3);
+      lv.add([this.leverArm, this.add.image(0, 0, 'lever_base').setOrigin(0.5, 0.5).setScale(3)]);
+      this.leverKnob = null;
+    } else {
+      // Stand-in until the lever art is drawn.
+      this.leverArm = this.add.container(0, 0);
+      this.leverArm.add(this.add.rectangle(0, -20, 8, 40, 0x7a7a84).setStrokeStyle(2, 0x2a2a30));
+      this.leverKnob = this.add.circle(0, -42, 9, 0xffd24a).setStrokeStyle(2, 0x2a1200);
+      this.leverArm.add(this.leverKnob);
+      lv.add([this.leverArm, this.add.rectangle(0, 2, 40, 14, 0x3a3a42).setStrokeStyle(2, 0x1a1a20)]);
+    }
+    this.leverTag = this.add.text(lx - 2, ly + 22, '', { fontFamily: FONT, fontSize: '14px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(9);
+    this.lever = lv; this.refParts.push(lv, this.leverTag);
+    this.add.zone(lx, ly - 20, 96, 90).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.flipLever());
+    const mid = (this.refStart + REF.end) / 2;
+    this.refLock = this.add.text(mid, REF.y - 50, 'REFINERY: UNLOCKS AT LV ' + REF.unlock, { fontFamily: FONT, fontSize: '18px', color: '#ffffff', align: 'center', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(9);
+  }
+
+  setLever(d, instant) {
+    const ang = d === 'refine' ? -35 : 35;
+    this.tweens.killTweensOf(this.leverArm);
+    if (instant) this.leverArm.setAngle(ang); else this.tweens.add({ targets: this.leverArm, angle: ang, duration: 120, ease: 'Back.easeOut' });
+    if (this.leverKnob) this.leverKnob.setFillStyle(d === 'refine' ? 0xe8ecff : 0xffd24a);
+    this.leverTag.setText(d === 'refine' ? '◀ REFINE' : 'CASH ▶').setColor(d === 'refine' ? '#e8ecff' : '#ffd24a');
+  }
+
+  flipLever() {
+    if (!this.refOpen) { this.snd('error'); this.toast('Refinery unlocks at LV ' + REF.unlock); return; }
+    if (S.upg.sort && S.autoOn) { S.autoOn = false; this.toast('Auto-Sorter OFF: lever is yours'); }
+    S.lever = S.lever === 'refine' ? 'cash' : 'refine';
+    this.setLever(S.lever); this.snd('click', { rate: S.lever === 'refine' ? 1.3 : 0.9 }); this.tapped();
+    this.refreshHUD(); save();
   }
 
   strike(st, manual) {
     if (st.busy) return;
     st.busy = true; st.timer = 0;
-    this.tweens.add({ targets: st.c, y: st.slamY, duration: manual ? 60 : 90, ease: 'Quad.easeIn', onComplete: () => {
+    const f = strikeAnim();
+    this.tweens.add({ targets: st.c, y: st.slamY, duration: (manual ? 60 : 90) * f, ease: 'Quad.easeIn', onComplete: () => {
       this.impact(st);
-      this.tweens.add({ targets: st.c, y: st.rest, duration: 220, ease: 'Quad.easeOut', onComplete: () => { st.busy = false; } });
+      this.tweens.add({ targets: st.c, y: st.rest, duration: 220 * f, ease: 'Quad.easeOut', onComplete: () => { st.busy = false; } });
     } });
   }
 
   impact(st) {
-    const b = L.belts[st.belt], K = KIND[st.kind]; let hit = 0;
+    const b = this.belts[st.belt], K = KIND[st.kind]; let hit = 0;
     for (const it of this.items) {
       if (it.mode !== 'belt' || it.belt !== st.belt || Math.abs(it.x - st.x) > 46) continue;
       if (st.kind === 'hammer' && it.state === 'liquid') { it.mult *= 2; this.setItemState(it, 'slab'); hit++; }
       else if (st.kind === 'fold' && it.state === 'slab' && !it.folded) { it.folded = true; it.mult *= 1.5; it.setTint(0xffd070); hit++; }
       else if (st.kind === 'press' && it.state === 'bar') { it.mult *= 3; this.setItemState(it, 'ingot'); hit++; }
       else if (st.kind === 'press' && it.state === 'lump') { it.mult *= 2; this.setItemState(it, 'slug'); hit++; }
+      else if (st.kind === 'polish' && it.state === 'ingot' && !it.scrap && !it.polished) { it.polished = true; it.mult *= 1.5; it.setTint(0xfffbe8); hit++; }
+      else if (st.kind === 'plate' && it.polished && !it.plated) { it.plated = true; it.mult *= 2; it.setTint(0xffe24a); hit++; }
       else if (st.kind === 'engrave' && (it.state === 'ingot' || it.state === 'slug') && !it.engraved) { it.engraved = true; it.mult *= 1.5; it.setTint(it.state === 'ingot' ? 0xfff2b0 : 0xd0a070); hit++; }
       else if (st.kind === 'gem' && !it.gem && (it.state === 'bar' || it.state === 'lump')) {
         it.gem = true; it.mult *= 2;
@@ -798,7 +937,7 @@ class Forge extends Phaser.Scene {
 
   cashOut(it) {
     if (!it.active) return;
-    const perfect = it.state === 'ingot', gem = it.gem;
+    const perfect = it.state === 'ingot', gem = it.gem, B = it.belt > L.belts.length - 1 ? REFBIN : BIN;
     this.combo = perfect ? this.combo + 1 : 0;
     if (perfect) S.stats.ingots++;
     if (gem) S.stats.gems++;
@@ -806,9 +945,9 @@ class Forge extends Phaser.Scene {
     const cm = 1 + 0.1 * Math.min(this.combo, MAXCOMBO);
     const v = baseValue() * it.mult * cm * (boosted() ? 2 : 1);
     this.removeItem(it);
-    this.floatText(BIN.x - 30, BIN.y - 50, '+$' + fmt(v), gem ? '#9ff6ff' : perfect ? '#ffd24a' : '#d8d8d8', perfect ? 30 : 24);
-    this.burst(BIN.x, BIN.y - 30, gem ? 0x3ef0ff : 0xffd24a, perfect ? 12 : 5);
-    this.tweens.add({ targets: this.binC, scaleY: 0.9, duration: 60, yoyo: true });
+    this.floatText(B === BIN ? B.x - 30 : B.x + 40, B.y - 50, '+$' + fmt(v), it.plated ? '#fff6c8' : gem ? '#9ff6ff' : perfect ? '#ffd24a' : '#d8d8d8', it.plated ? 32 : perfect ? 30 : 24);
+    this.burst(B.x, B.y - 30, it.plated ? 0xfff0a8 : gem ? 0x3ef0ff : 0xffd24a, it.plated ? 16 : perfect ? 12 : 5);
+    this.tweens.add({ targets: B === BIN ? this.binC : this.refBinC, scaleY: 0.9, duration: 60, yoyo: true });
     this.snd('coin',
       { rate: perfect ? 1 + Math.min(this.combo, MAXCOMBO) * 0.03 : 0.8, volume: perfect ? 0.6 : 0.4 });
     this.updateCombo(cm);
@@ -1046,11 +1185,15 @@ class Forge extends Phaser.Scene {
       b.bg.paint(ok ? 0xa0a0a0 : 0x5a5a5a);
     }
     const gain = starsOnReforge(), canRe = S.level >= REFORGE_LV && gain > 0;
-    this.reforgeBtn.t.setText(canRe ? 'REFORGE\n+' + gain + ' STAR' + (gain > 1 ? 'S' : '') : 'REFORGE\nat LV ' + REFORGE_LV);
+    this.reforgeBtn.t.setText(canRe ? 'REFORGE +' + gain + (gain > 1 ? ' STARS' : ' STAR') : 'REFORGE LV ' + REFORGE_LV);
     this.reforgeBtn.c.setAlpha(canRe ? 1 : 0.55);
     const nf = canNextForge(), last = S.forge >= FORGES.length - 1;
-    this.forgeBtn.t.setText(nf ? 'NEW FORGE\nunlocked!' : last ? 'FORGE\n' + (S.forge + 1) + '/' + FORGES.length : 'NEW FORGE\nmaster LV ' + MAX_LV);
+    this.forgeBtn.t.setText(nf ? 'NEW FORGE!' : last ? 'FORGE ' + (S.forge + 1) + '/' + FORGES.length : 'NEW FORGE LV ' + MAX_LV);
     this.forgeBtn.c.setAlpha(nf ? 1 : 0.55);
+    const sc = sortCost();
+    this.sortBtn.t.setText(!S.upg.sort ? 'SORTER $' + fmt(sc) : S.autoOn ? 'AUTO-SORT ON' : 'AUTO-SORT OFF');
+    this.sortBtn.c.setAlpha(!S.upg.sort ? (S.cash >= sc ? 1 : 0.55) : S.autoOn ? 1 : 0.7);
+    this.sortBtn.bg.paint(S.upg.sort && S.autoOn ? 0x3a8a4a : 0x6a6a7a);
     if (nf && !this.forgePulse) this.forgePulse = this.tweens.add({ targets: this.forgeBtn.c, scale: 1.06, duration: 450, yoyo: true, repeat: -1 });
   }
 
@@ -1062,13 +1205,13 @@ class Forge extends Phaser.Scene {
     const t = Date.now();
     if (boosted()) {
       const left = (S.boostEnd - t) / 1000;
-      this.boostBtn.t.setText('2× ACTIVE\n' + mmss(left)); this.boostBtn.c.setAlpha(1);
+      this.boostBtn.t.setText('2× ' + mmss(left)); this.boostBtn.c.setAlpha(1);
       this.boostTag.setText('2× CASH ' + Math.ceil(left) + 's');
     } else if (t < S.boostReady) {
-      this.boostBtn.t.setText('2× CASH\nready ' + mmss((S.boostReady - t) / 1000)); this.boostBtn.c.setAlpha(0.55);
+      this.boostBtn.t.setText('2× in ' + mmss((S.boostReady - t) / 1000)); this.boostBtn.c.setAlpha(0.55);
       this.boostTag.setText('');
     } else {
-      this.boostBtn.t.setText('2× CASH\n60 sec'); this.boostBtn.c.setAlpha(1);
+      this.boostBtn.t.setText('2× CASH 60s'); this.boostBtn.c.setAlpha(1);
       this.boostTag.setText('');
       if (!this.boostPulse) this.boostPulse = this.tweens.add({ targets: this.boostBtn.c, scale: 1.05, duration: 500, yoyo: true, repeat: -1 });
     }

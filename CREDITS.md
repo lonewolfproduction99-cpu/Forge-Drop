@@ -27,7 +27,13 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: no art. Only plain fills remain (solid background colour, the dark overlay behind pop-ups) and code fallbacks that show only if an art file is missing. No sound is synthesized any more.
+Refinery (added later), placeholders drawn in code until the developer's art arrives:
+- lever: code-drawn stand-in (grey arm, gold knob, dark base). Art keys `lever_base` and `lever_handle`.
+- Polisher head: reuses the developer's fold-hammer head (`fold_head`) until `polish_head` exists.
+- Gold Plater plate: reuses the developer's stamp-press plate (`press_plate`) until `plater_plate` exists.
+- refined bin: the developer's cash-out bin, tinted, until `refined_bin` exists.
+
+Still generated in code: apart from the lever stand-in above, no art. Only plain fills remain (solid background colour, the dark overlay behind pop-ups) and code fallbacks that show only if an art file is missing. No sound is synthesized any more.
 
 ## Code libraries (bundled in `lib/`, no CDN)
 
