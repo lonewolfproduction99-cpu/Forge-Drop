@@ -101,7 +101,7 @@ Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenne
 | 33 | Upgrade card | ui/card.png | 16×16 9-slice | Or reuse the panel |
 | 34 | Daily-reward coin slot (DONE, in game) | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
 | 35 | Progress bar frame (DONE, in game) + fill (open) | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
-| 36 | Game logo "FORGE DROP" | ui/logo.png | ~120×40 | Loading screen and store covers |
+| 36 | Game logo "FORGE DROP" (DONE) | cover/logo.png (+ logo_text.png, transparent) | 120×40 | Store covers |
 
 ### 5. Store art for Playgama (not ÷3: draw at ¼ size and scale ×4, nearest-neighbor)
 
