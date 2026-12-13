@@ -169,7 +169,9 @@ const ASSETS = {
     slab:  { file: 'assets/art/items/slab.png',     scale: 3 },  // developer's own art
     ingot: { file: 'assets/art/items/ingot.png',    scale: 3 },  // developer's own art
     gem:   { file: 'assets/art/items/gem.png',      scale: 2 },  // greatdocbrown CC0, made gray
-    spark: { file: 'assets/art/fx/spark.png', scale: 3 },  // developer's own art, 3x3 plus, light gray (tinted per effect)
+    spark: { file: 'assets/art/fx/spark.png', scale: 3 },
+    pour_fx: { file: 'assets/art/fx/pour.png', scale: 3 },          // developer's own art, 4x8 molten stream tile (repeats downward)
+    bar_fill: { file: 'assets/art/ui/bar_fill.png', scale: 3 },  // developer's own art, 6x3 light gray (tinted per bar)  // developer's own art, 3x3 plus, light gray (tinted per effect)
     // UI (Kenney Pixel UI Pack + 1-Bit Pack, greatdocbrown icons; all CC0). White icons are tinted in code.
     panel:     { file: 'assets/art/ui/panel.png',     scale: 2 },  // 48x48 9-slice, 16 px corners
     button:    { file: 'assets/art/ui/button.png',    scale: 2 },  // 48x48 9-slice, 16 px corners
@@ -359,6 +361,17 @@ class Forge extends Phaser.Scene {
   }
 
   // Invisible hit area on top of a 9-slice box.
+  // Progress fill: the developer's bar_fill tile (tinted) when present, else a flat rectangle.
+  fillBar(x, y, w, h, col, oy = 0.5) {
+    if (!FROM_FILE.has('bar_fill')) return this.add.rectangle(x, y, w, h, col).setOrigin(0, oy);
+    const t = this.add.tileSprite(x, y, w, h, 'bar_fill').setOrigin(0, oy).setTileScale(3).setTint(col);
+    t.fullW = w; return t;
+  }
+  setFill(b, v) {
+    if (b.fullW) { b.setVisible(v > 0); if (v > 0) b.setSize(Math.max(1, b.fullW * v), b.height); }
+    else b.scaleX = v;
+  }
+
   hit(x, y, w, h, cb) {
     return this.add.rectangle(x, y, w, h, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', cb);
   }
@@ -450,7 +463,7 @@ class Forge extends Phaser.Scene {
       // Beam art (58x6) centred on the machine; the timer fills its dark slot (art x 6-51, y 2-3).
       const bx = x - 87, byy = by - gh - 13;
       g.setDepth(2); this.add.image(bx, byy, 'gantry_bar').setOrigin(0).setScale(3).setDepth(2);
-      bar = this.add.rectangle(bx + 6 * 3, byy + 2 * 3, 46 * 3, 2 * 3, K.bar).setOrigin(0, 0).setDepth(3);
+      bar = this.fillBar(bx + 6 * 3, byy + 2 * 3, 46 * 3, 2 * 3, K.bar, 0).setDepth(3);
     } else {
       g.fillRect(x - 86, by - gh - 12, 172, 16);
       this.add.rectangle(x, by - gh - 4, 140, 7, 0x111111).setDepth(3);
@@ -555,7 +568,7 @@ class Forge extends Phaser.Scene {
     this.lvlText = this.add.text(W / 2, 96, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '20px', color: L.pal.accent }).setOrigin(0.5).setDepth(20);
     if (FROM_FILE.has('bar')) {
       this.nine(W / 2, 124, 504, 15, 'bar', 0xffffff, 2).setDepth(20);
-      this.goalBar = this.add.rectangle(W / 2 - 249, 124, 498, 9, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
+      this.goalBar = this.fillBar(W / 2 - 249, 124, 498, 9, L.pal.glow).setDepth(20);
     } else {
       this.add.rectangle(W / 2, 124, 500, 14, 0x2a1a10).setDepth(20);
       this.goalBar = this.add.rectangle(W / 2 - 250, 124, 500, 14, L.pal.glow).setOrigin(0, 0.5).setDepth(20);
@@ -583,7 +596,7 @@ class Forge extends Phaser.Scene {
     this.orderDesc = this.add.text(-112, -22, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '16px', color: '#f0e0c8', wordWrap: { width: 225 } });
     const framed = FROM_FILE.has('bar');
     const barBg = framed ? this.nine(0, 20, 228, 15, 'bar', 0xffffff, 2) : this.add.rectangle(-112, 20, 224, 12, 0x1a0f08).setOrigin(0, 0.5);
-    this.orderBar = framed ? this.add.rectangle(-111, 20, 222, 9, 0x7dff8a).setOrigin(0, 0.5) : this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
+    this.orderBar = framed ? this.fillBar(-111, 20, 222, 9, 0x7dff8a) : this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
     this.orderReward = this.add.text(-112, 30, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '15px', color: '#7dff8a' });
     c.add([bg, title, this.orderDesc, barBg, this.orderBar, this.orderReward]);
     this.orderCard = c;
@@ -643,10 +656,10 @@ class Forge extends Phaser.Scene {
     } else this.beltSprites.forEach((t, i) => { t.tilePositionX -= sp * dt * L.belts[i].dir; });
 
     for (const st of this.stations) {
-      if (st.locked) { st.bar.scaleX = 0; continue; }
+      if (st.locked) { this.setFill(st.bar, 0); continue; }
       const cyc = cycleFor(st.kind);
       if (!st.busy) { st.timer += dt; if (st.timer >= cyc) this.strike(st, false); }
-      st.bar.scaleX = Math.min(1, st.timer / cyc);
+      this.setFill(st.bar, Math.min(1, st.timer / cyc));
     }
 
     for (const it of this.items.slice()) {
@@ -698,8 +711,11 @@ class Forge extends Phaser.Scene {
     this.setItemState(sp, 'liquid');
     sp.on('pointerdown', () => this.tapItem(sp));
     this.items.push(sp);
-    const stream = this.add.rectangle(SMELT.x, SMELT.y + 70, 10, 70, 0xff8a2a).setOrigin(0.5, 0).setDepth(4);
+    const stream = FROM_FILE.has('pour_fx')
+      ? this.add.tileSprite(SMELT.x, SMELT.y + 70, 12, 72, 'pour_fx').setOrigin(0.5, 0).setTileScale(3).setDepth(4)
+      : this.add.rectangle(SMELT.x, SMELT.y + 70, 10, 70, 0xff8a2a).setOrigin(0.5, 0).setDepth(4);
     this.tweens.add({ targets: stream, scaleY: 0, alpha: 0, duration: 260, onComplete: () => stream.destroy() });
+    if (stream.tilePositionY !== undefined) this.tweens.add({ targets: stream, tilePositionY: -24, duration: 260 });   // metal flows down
     this.tweens.add({ targets: sp, y: L.belts[0].y - 18, duration: 200, ease: 'Quad.easeIn',
       onComplete: () => { if (sp.active) { sp.mode = 'belt'; this.burst(sp.x, L.belts[0].y - 6, 0xff7a1a, 5); } } });
     this.snd('pour', { volume: 0.15 });
@@ -841,7 +857,7 @@ class Forge extends Phaser.Scene {
     const o = S.order; if (!o || !this.orderDesc) return;
     const d = { any: 'Ship ' + o.need + ' pieces', ingot: 'Ship ' + o.need + ' gold ingots', combo: 'Hit a ×' + o.need + ' perfect streak', gem: 'Ship ' + o.need + ' gem pieces' }[o.type];
     this.orderDesc.setText(d + '  (' + Math.min(o.have, o.need) + '/' + o.need + ')');
-    this.orderBar.scaleX = Math.min(1, o.have / o.need);
+    this.setFill(this.orderBar, Math.min(1, o.have / o.need));
     this.orderReward.setText('Reward $' + fmt(o.reward));
   }
 
@@ -1013,7 +1029,7 @@ class Forge extends Phaser.Scene {
     const maxed = S.level >= MAX_LV;
     this.cashText.setText('$' + fmt(S.cash));
     this.lvlText.setText(L.name + '  ·  LV ' + S.level + (maxed ? '  ·  MASTERED' : '  ·  goal $' + fmt(levelGoal())));
-    this.goalBar.scaleX = maxed ? 1 : Math.min(1, S.levelEarned / levelGoal());
+    this.setFill(this.goalBar, maxed ? 1 : Math.min(1, S.levelEarned / levelGoal()));
     this.starText.setText(S.stars > 0 ? S.stars + '  +' + S.stars * 10 + '%' : '');
     this.starIcon.setVisible(S.stars > 0);
     this.trophyBtn.setText(S.ach.length + '/' + ACH.length);

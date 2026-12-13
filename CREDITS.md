@@ -27,7 +27,7 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: nothing in the game art except the smelter glow (a soft light effect) and the flat progress-bar fill. No sound is synthesized any more.
+Still generated in code: the smelter glow (a soft light effect), the toast pop-up box and the solid backing behind the upgrade cards (developer drawing these next). No sound is synthesized any more.
 
 ## Code libraries (bundled in `lib/`, no CDN)
 
@@ -79,7 +79,7 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | 18 | Molten blob, 2nd frame | items/blob_2.png | 12×12 | Optional wobble frame for your blob |
 | 19 | Spark (DONE, in game; also used for steam) | fx/spark.png | 3×3 | White; tinted |
 | 20 | Steam puff | fx/steam.png | 5×5 | For the quench (currently reuses the spark) |
-| 21 | Pour stream | fx/pour.png | 4×10 | Repeats down from the spout |
+| 21 | Pour stream (DONE, in game) | fx/pour.png | 4×8 | Repeats down from the spout, scrolls |
 
 ### 4. Icons and UI (Playgama rule 4.3.2: no emoji-style icons, no default-template look)
 
@@ -100,7 +100,7 @@ Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenne
 | 32 | Button 9-slice (stand-in in) | ui/button.png | 48×48, 16 px corners | Light gray; tinted green/purple/teal/orange |
 | 33 | Upgrade card | ui/card.png | 16×16 9-slice | Or reuse the panel |
 | 34 | Daily-reward coin slot (DONE, in game) | ui/day.png | 17×17 | Light gray; tinted for past/today/future |
-| 35 | Progress bar frame (DONE, in game) + fill (open) | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
+| 35 | Progress bar frame + fill (DONE, in game) | ui/bar.png, ui/bar_fill.png | 8×5 each, 9-slice | Level goal, order, machine timers |
 | 36 | Game logo "FORGE DROP" (DONE) | cover/logo.png (+ logo_text.png, transparent) | 120×40 | Store covers |
 
 ### 5. Store art for Playgama (not ÷3: draw at ¼ size and scale ×4, nearest-neighbor)
