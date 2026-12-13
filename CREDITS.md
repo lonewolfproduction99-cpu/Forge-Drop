@@ -61,8 +61,8 @@ Parts whose height changes per forge (gantry posts, press column, quench tank) a
 | 10 | Press column (DONE, in game) | machines/press_column.png | 9×10 | Repeats; shared with the engraver |
 | 11 | Engraver plate (DONE, in game) | machines/engrave_plate.png | 37×10 | Purple; same shape as the press plate |
 | 12 | Gem setter hopper (DONE, in game) | machines/gem_hopper.png | 26×20 | Hopper with nozzle; the game draws two gems in it |
-| 13 | Quench tank, ends + middle | machines/quench_end.png, quench_mid.png | end 6×30, middle 8×30 | Tank widths differ per forge (136–176 px in game), so the middle repeats |
-| 14 | Quench water front | machines/quench_water.png | 8×19 | See-through; repeats; sits in front of the metal |
+| 13 | Quench tank, ends + middle (DONE, in game) | machines/quench_end.png, quench_mid.png | end 6×30, middle 8×30 | Tank widths differ per forge (136–176 px in game), so the middle repeats |
+| 14 | Quench water front (DONE, in game) | machines/quench_water.png | 8×19 | See-through; repeats; sits in front of the metal |
 | 15 | Cash-out bin (DONE, in game) | machines/bin.png | 40×24 | The game writes "CASH OUT" on it |
 | 16 | Belt end caps (not needed: covered by the CC0 conveyor pack) | machines/belt_cap.png | 8×16 | Optional; covers the belt ends (now code circles) |
 
@@ -124,4 +124,5 @@ All sounds are files now (Playgama rule 3.3.2). The `beep()` synth was removed.
 | Gantry beam, gem hopper, cash-out bin | machines/gantry_bar.png (58×6, timer slot x 6–51, y 2–3), gem_hopper.png (26×20, gem window x 5–20, y 4–9), bin.png (40×24, text slot x 8–31, y 11–16) |
 | Chimney pipe, gantry post, hammer handle, hammer head, fold hammer head | machines/pipe.png (4×17), gantry_post.png (4×10), hammer_handle.png (5×10), hammer_head.png (34×14), fold_head.png (34×14); pipe, posts and handle repeat |
 | Press plate, engraver plate, press column | machines/press_plate.png (37×10), engrave_plate.png (37×10), press_column.png (9×10, repeats; shared by press and engraver) |
+| Quench tank and water | machines/quench_end.png (6×30, flipped for the right end), quench_mid.png (8×30, repeats), quench_water.png (8×19, repeats; drawn at 55% opacity so metal shows through) |
 | Daily-reward slot, progress bar frame | ui/day.png (17×17, tinted), ui/bar.png (8×5, stretched; level goal and order bars) |
