@@ -111,7 +111,7 @@ Done with CC0 stand-ins: the ★ ✔ ○ symbols and plain boxes are gone (Kenne
 | 38 | Portrait cover (DONE, store/) | 1080×1920 | 270×480 |
 | 39 | Landscape cover (DONE, store/) | 1920×1080 | 480×270 |
 
-Covers are built by `tools/covers/t_sq.py`, `t_pt.py`, `t_ls.py` (each cover is one pixel grid, 1 art px = 8 final px; the `-small.png` files are that grid, ready to repaint in Pixilart). They use the in-game sprites and the developer's logo. Drawn by code, from the game palette only: the stepped light burst and rays behind the action, the impact flash, the hammer speed lines and rim light, the molten pour stream, warm light on the sprites, the vignette, and the logo's outline, shadow and glow. `store/` is not part of the game build: leave it out of the upload zip.
+Covers are real gameplay: `tools/covers/capture.js` records the game (perfect taps, staged so several machines hit at once), and `tools/covers/make_covers.py store/shots/ store/ assets/art` adds the developer's logo and a tagline in Pixelify Sans. Frames used: `store/shots/iw27.png`, `cc07.png`, `sm24.png`. Added by code: the logo's outline and glow, edge fades, frame borders. `store/` is not part of the game build: leave it out of the upload zip.
 
 ### Sounds
 
