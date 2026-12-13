@@ -1,0 +1,21 @@
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from thumb import *
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'store') + '/'
+t = T(100, 100)
+cx, by = 60, 78                      # impact x, belt top
+t.backdrop(cx, by - 8, rays=12, rot=0.2)
+t.smelter(-16, 16)
+t.stream(11, 69, by)
+t.belt(-6, by, 8, 2)
+t.item('liquid', 11, by - 1)
+t.item('slab', 32, by - 1)
+t.item('slab', cx, by - 1)
+t.item('ingot', 94, by - 1)
+t.hammer(cx, by - 8 - 14, 24)
+t.speedlines(cx, 26, by - 23, 14)
+t.light(cx, by - 6, 48, 1.0); t.light(4, 40, 34, .7)
+t.flash(cx, by - 8, 11)
+t.sparks(cx, by - 8, 34, 7, r0=6, r1=34)
+t.loot_at([('c', 86, 34), ('b', 94, 50), ('c', 82, 54), ('p', 76, 26), ('c', 38, 40), ('g', 30, 54), ('c', 46, 28)])
+t.title(50, 6)
+t.render(OUT + 'cover-square-800x800.png', (800, 800))

@@ -92,6 +92,3 @@ class C:
         x=cx-im.width//2
         for dx,dy in ((-1,0),(1,0),(0,-1),(0,1),(1,1),(0,2),(1,2),(-1,1),(2,1)): s.p(sh,x+dx,y+dy)
         s.p(im,x,y)
-    def save(s,name,final):
-        big=s.im.convert('RGB').resize((s.w*4,s.h*4),Image.NEAREST); assert big.size==final
-        big.save(O+name+'.png'); s.im.save(O+name+'-quarter.png'); return big

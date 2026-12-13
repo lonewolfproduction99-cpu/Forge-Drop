@@ -1,0 +1,20 @@
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from thumb import *
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'store') + '/'
+t = T(240, 135)
+cx, by = 120, 104
+t.backdrop(cx, by - 8, rays=16, rot=0.15)
+t.smelter(6, 34)
+t.stream(33, 87, by)
+t.belt(-4, by, 16, 2)
+t.item('liquid', 33, by - 1); t.item('slab', 76, by - 1); t.item('slab', cx, by - 1); t.item('ingot', 164, by - 1)
+t.hammer(cx, by - 22, 34)
+t.speedlines(cx, 38, by - 23, 14)
+t.flash(cx, by - 8, 13)
+t.sparks(cx, by - 8, 44, 7, r0=6, r1=46)
+t.loot_at([('c', 152, 54), ('b', 162, 74), ('p', 144, 40), ('c', 90, 58), ('g', 82, 78), ('c', 176, 42)])
+t.bin(194, by - 23, pile_seed=5, n=18)
+t.loot_at([('c', 186, 74), ('b', 230, 70), ('c', 222, 56)])
+t.light(cx, by - 6, 60, 1.0); t.light(33, 56, 36, .7); t.light(214, 86, 36, .55)
+t.title(120, 6, k=2)
+t.render(OUT + 'cover-landscape-1920x1080.png', (1920, 1080), vig=.5)
