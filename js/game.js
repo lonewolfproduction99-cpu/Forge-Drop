@@ -191,6 +191,9 @@ const ASSETS = {
     hammer_handle: { file: 'assets/art/machines/hammer_handle.png', scale: 3 },  // developer's own art, 5x10, repeats
     hammer_head:   { file: 'assets/art/machines/hammer_head.png',   scale: 3 },  // developer's own art, 34x14, face on the bottom rows
     fold_head:     { file: 'assets/art/machines/fold_head.png',     scale: 3 },  // developer's own art, 34x14
+    press_column:  { file: 'assets/art/machines/press_column.png',  scale: 3 },  // developer's own art, 9x10, repeats (press + engraver)
+    press_plate:   { file: 'assets/art/machines/press_plate.png',   scale: 3 },  // developer's own art, 37x10
+    engrave_plate: { file: 'assets/art/machines/engrave_plate.png', scale: 3 },  // developer's own art, 37x10
     bin:          { file: 'assets/art/machines/bin.png',          scale: 3 },  // developer's own art, 40x24; text slot x8-31, y11-16
     gem_hopper:   { file: 'assets/art/machines/gem_hopper.png',   scale: 3 },  // developer's own art, 26x20; gem window x5-20, y4-9
     day:          { file: 'assets/art/ui/day.png',                scale: 3 },  // developer's own art, 17x17, light gray (tinted)
@@ -453,9 +456,14 @@ class Forge extends Phaser.Scene {
         c.add(this.add.rectangle(0, 4, 100, 8, kind === 'fold' ? 0x6ad0ff : 0x7a7a84));
       }
     } else if (kind === 'press' || kind === 'engrave') {
-      c.add(this.add.rectangle(0, -hl / 2, 26, hl, 0x8a8a94));
-      c.add(this.add.rectangle(0, 15, 110, 30, kind === 'engrave' ? 0x4a2a6a : 0x6a5a3a));
-      c.add(this.add.rectangle(0, 28, 90, 6, K.bar));
+      if (FROM_FILE.has('press_column')) c.add(this.add.tileSprite(0, -hl / 2, 27, hl, 'press_column').setTileScale(3));
+      else c.add(this.add.rectangle(0, -hl / 2, 26, hl, 0x8a8a94));
+      const pk = kind === 'engrave' ? 'engrave_plate' : 'press_plate';
+      if (FROM_FILE.has(pk)) c.add(this.add.image(0, 0, pk).setOrigin(0.5, 0).setScale(3));
+      else {
+        c.add(this.add.rectangle(0, 15, 110, 30, kind === 'engrave' ? 0x4a2a6a : 0x6a5a3a));
+        c.add(this.add.rectangle(0, 28, 90, 6, K.bar));
+      }
       slamY = by - 53;
     } else {
       if (FROM_FILE.has('gem_hopper')) {
