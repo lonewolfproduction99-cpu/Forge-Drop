@@ -27,7 +27,7 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
-Still generated in code: the smelter glow (a soft light effect), the toast pop-up box and the solid backing behind the upgrade cards (developer drawing these next). No sound is synthesized any more.
+Still generated in code: no art. Only plain fills remain (solid background colour, the dark overlay behind pop-ups) and code fallbacks that show only if an art file is missing. No sound is synthesized any more.
 
 ## Code libraries (bundled in `lib/`, no CDN)
 
@@ -39,6 +39,8 @@ Still generated in code: the smelter glow (a soft light effect), the toast pop-u
 ## Developer's own art (in game)
 
 `assets/art/items/blob.png`, `slab.png`, `ingot.png`: brightened copies so tints read true; `*_original.png` are the untouched drawings.
+
+Last code-drawn pieces replaced: `fx/pour.png` (pour stream, 4×8), `ui/bar_fill.png` (6×3), `ui/toast.png` (15×15 9-slice), `fx/glow.png` (smelter glow; `glow_original.png` is the 107×107 canvas, trimmed to 99×100), `ui/panel_strip.png` (24×72).
 
 ## To draw (Pixilart, size = in-game ÷ 3, anti-aliasing off, transparent PNG)
 

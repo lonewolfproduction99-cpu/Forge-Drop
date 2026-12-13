@@ -171,7 +171,10 @@ const ASSETS = {
     gem:   { file: 'assets/art/items/gem.png',      scale: 2 },  // greatdocbrown CC0, made gray
     spark: { file: 'assets/art/fx/spark.png', scale: 3 },
     pour_fx: { file: 'assets/art/fx/pour.png', scale: 3 },          // developer's own art, 4x8 molten stream tile (repeats downward)
-    bar_fill: { file: 'assets/art/ui/bar_fill.png', scale: 3 },  // developer's own art, 6x3 light gray (tinted per bar)  // developer's own art, 3x3 plus, light gray (tinted per effect)
+    bar_fill: { file: 'assets/art/ui/bar_fill.png', scale: 3 },  // developer's own art, 6x3 light gray (tinted per bar)
+    toast: { file: 'assets/art/ui/toast.png', scale: 3 },        // developer's own art, 15x15 9-slice, 5 px corners
+    glow: { file: 'assets/art/fx/glow.png', scale: 3 },          // developer's own art, white dither glow (tinted per forge)
+    panel_strip: { file: 'assets/art/ui/panel_strip.png', scale: 3 },  // developer's own art, 24x72, repeats across the upgrade panel  // developer's own art, 3x3 plus, light gray (tinted per effect)
     // UI (Kenney Pixel UI Pack + 1-Bit Pack, greatdocbrown icons; all CC0). White icons are tinted in code.
     panel:     { file: 'assets/art/ui/panel.png',     scale: 2 },  // 48x48 9-slice, 16 px corners
     button:    { file: 'assets/art/ui/button.png',    scale: 2 },  // 48x48 9-slice, 16 px corners
@@ -417,7 +420,9 @@ class Forge extends Phaser.Scene {
         for (let x = off; x < W; x += 60) bg.fillRect(x + 2, y + 2, 56, 36);
       }
     }
-    const glow = this.add.circle(SMELT.x, SMELT.y, 160, L.pal.glow, 0.08);
+    const glow = FROM_FILE.has('glow')
+      ? this.add.image(SMELT.x, SMELT.y, 'glow').setScale(3).setTint(L.pal.glow).setAlpha(0.08)
+      : this.add.circle(SMELT.x, SMELT.y, 160, L.pal.glow, 0.08);
     this.tweens.add({ targets: glow, alpha: 0.16, duration: 900, yoyo: true, repeat: -1 });
     this.cameras.main.setBackgroundColor(L.pal.bg);
   }
@@ -621,7 +626,8 @@ class Forge extends Phaser.Scene {
   }
 
   buildPanel() {
-    this.add.rectangle(W / 2, 1172, W, 216, 0x0e0908).setDepth(10);
+    if (FROM_FILE.has('panel_strip')) this.add.tileSprite(0, 1064, W, 216, 'panel_strip').setOrigin(0).setTileScale(3).setDepth(10);
+    else this.add.rectangle(W / 2, 1172, W, 216, 0x0e0908).setDepth(10);
     this.btns = UPG.map((u, i) => {
       const c = this.add.container(12 + i * 176 + 84, 1172).setDepth(11);
       const bg = this.nine(0, 0, 168, 188, 'panel', 0x909090);
@@ -993,7 +999,7 @@ class Forge extends Phaser.Scene {
     this.toasting = true;
     const c = this.add.container(W / 2, 330).setDepth(60).setAlpha(0);
     const t = this.add.text(0, 0, msg, { fontFamily: FONT, fontSize: '20px', color: '#2a1200' }).setOrigin(0.5);
-    c.add([this.add.rectangle(0, 0, t.width + 40, 52, 0xffd24a).setStrokeStyle(3, 0xffffff), t]);
+    c.add([FROM_FILE.has('toast') ? this.nine(0, 0, t.width + 40, 52, 'toast', 0xffffff, 5) : this.add.rectangle(0, 0, t.width + 40, 52, 0xffd24a).setStrokeStyle(3, 0xffffff), t]);
     this.snd('order', { rate: 1.25 });
     this.tweens.add({ targets: c, alpha: 1, y: 300, duration: 200 });
     this.tweens.add({ targets: c, alpha: 0, delay: 2000, duration: 300, onComplete: () => {
