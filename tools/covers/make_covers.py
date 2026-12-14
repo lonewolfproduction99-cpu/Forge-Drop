@@ -76,7 +76,7 @@ def landscape(names, labels, accents):
         x += im.width + gap
     c.save(OUT + 'cover-landscape-1920x1080.png')
 
-portrait('iw27'); square('iw27')
-landscape(['iw27', 'cc07', 'sm24'], ['IRON WORKS', 'COPPER CANYON', 'STARMETAL FOUNDRY'], [(255, 154, 60), (42, 208, 176), (160, 90, 255)])
+portrait('iw13'); square('iw13')
+landscape(['iw13', 'cc27', 'sm24'], ['IRON WORKS', 'COPPER CANYON', 'STARMETAL FOUNDRY'], [(255, 154, 60), (42, 208, 176), (160, 90, 255)])
 for n in ('cover-portrait-1080x1920', 'cover-square-800x800', 'cover-landscape-1920x1080'):
     print(n, Image.open(OUT + n + '.png').size)

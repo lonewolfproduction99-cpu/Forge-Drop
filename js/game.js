@@ -1428,8 +1428,8 @@ const start = () => { if (started) return; started = true;
     scene: [Forge],
   });
   platformHooks(game);
-  window.__fdGame = game;
-  window.__fdState = () => S;   // read-only peek for automated tests
+  // Test/capture tools only: the game handle exists only when the page is opened with ?debug.
+  if (/[?&]debug\b/.test(location.search)) { window.__fdGame = game; window.__fdState = () => S; }
 };
 // Before the game starts: read the save from Bridge storage and wait for the (local) font.
 const fontsReady = () => { try { return Promise.all([document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Pixelify Sans"')]); } catch (e) { return Promise.resolve(); } };
