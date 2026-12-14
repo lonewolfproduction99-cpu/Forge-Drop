@@ -69,7 +69,8 @@ Progression and retention:
 
 1. **Swap in real assets.** Load them in a `preload()` from `assets/` and replace generated textures/shapes and `beep()` calls. Keep code tinting: belt items are drawn light gray so one sprite per shape is tinted per metal state (`ITEM_LOOK`). Use `pixelArt: true` in the game config. See `CREDITS.md` for every chosen asset and its license.
 2. **Split into files**: started (boot page + `js/game.js`). Further split (scene, data/config, save, ui) is optional; a small Vite setup is fine.
-3. **Playgama Bridge SDK**: done (storage, ads, audio/pause, loading progress, game_ready). Still to do: run the build through Playgama's QA tool; square-window letterbox (checklist 1.6.8: FIT leaves empty bars in a square window).
+3. **Playgama**: draft game "Forge Drop" id `cmxnnp3ao08hoih0hjlrlw5q4`; 3 covers uploaded; archive `forge-drop-1.0.0` uploaded 2026-12-14, build check PASSED (Bridge 2.5.2). Zip = git-tracked index.html, playgama-bridge-config.json, js, lib, fonts, assets minus *_original.* and music_8bit.*. Next: certification in the QA tool, form, square-window fill (1.6.8).
+   **Playgama Bridge SDK**: done (storage, ads, audio/pause, loading progress, game_ready). Still to do: run the build through Playgama's QA tool; square-window letterbox (checklist 1.6.8: FIT leaves empty bars in a square window).
 4. Balance pass: done for all three forges (see targets above). Open: long final levels in later forges; whether to reward reforging before moving forge.
 5. First-time tutorial (3 steps: tap hammer, tap metal, buy upgrade).
 6. Settings: mute is done (one button for all sound). Still open: separate music/sfx, reset save (gear icon is in assets/art/ui).
