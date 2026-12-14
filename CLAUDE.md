@@ -45,7 +45,9 @@ Progression and retention:
 - 3 forges in `FORGES` (Iron Works ×1, Copper Canyon ×12, Starmetal Foundry ×150), each with its own belts, quench position, machine list, palette.
 - Reforge from LV 5: reset run for Forge Stars (+10% each; formula above).
 - Orders card: endless, random from `ORDERS` (ship pieces / gold ingots / gems / folded / engraved / polished / plated, earn $, tap metal, hand-strike, streak), only types the player can do now, never the same twice in a row, ±20% amounts, every 5th a BIG ORDER (x2 size, x3 reward). The `i` button shows a tip and a free NEW ORDER swap.
-- How-to-play guide (5 pages, `showHelp`): opens on first launch (`S.seenHelp`), and from the `?` button next to sound.
+- How-to-play: first launch shows a one-page QUICK START (`showHelp(0, true)`, `S.seenHelp`); the `?` button next to sound opens the full 5-page guide.
+- Fast opening: a fresh run (LV 1, nothing earned) starts with the belts already full (`prefillLine`, also after a reforge), each piece carrying the steps of the open machines it has passed, so the first coins land in ~1 s. LV 1 goal is half (`BAL.firstGoal`). Until the player's first upgrade ever (`S.stats.upgrades`), the cheapest affordable card pulses green with BUY! (`buildBuyNudge`). Bot timings: casual LV 2 at 0.5 min, idle 1.0 min (were 0.9 / 1.9).
+- `create()` nulls references to the previous scene's objects (`muteIcon`, `nudge`, `helpC`, `hint`): scene.restart (moving to a new forge) used to crash in `applyAudio` on the old sound icon.
 - daily reward 7-day streak (day 7 = star), offline earnings (25% rate, 2 h cap) with 2× ad option, 2× cash boost (60 s, 2 min cooldown), 14 trophies at +2% each.
 - Save: Playgama Bridge storage (`bridge.storage`), key `forgedrop_v2` (bumped from v1 to give a fresh start with the refinery/orders/tutorial update), object `S` as JSON. Read once before the game starts (`readSave()`), merged over defaults in `load()`. Written by `save()` on meaningful changes, every 30 s, and on hide/pause; skipped when nothing changed. Never use localStorage directly. Keep old saves loading when adding fields.
 

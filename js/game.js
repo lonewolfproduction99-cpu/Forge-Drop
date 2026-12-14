@@ -151,7 +151,8 @@ const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.g
 // starDiv: Forge Stars on reforge = floor(sqrt(run earnings / (starDiv × forge mult × goalBase / 500))): ~13 / 17 / 22 stars at mastery.
 const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: [500, 1500, 2500], goalGrowth: [5.3, 6.0, 6.6], orderReward: 0.15, starDiv: 200000,
   machGrowth: 2.6,   // extra price growth for Machines levels past 14 (the 'keep up with the belt' levels)
-  refGoal: 1.6 };    // goals grow this much more per level from the refinery level (LV5) on
+  refGoal: 1.6,      // goals grow this much more per level from the refinery level (LV5) on
+  firstGoal: 0.5 };  // LV 1 goal share: the first level-up comes in well under a minute    // goals grow this much more per level from the refinery level (LV5) on
 let L = FORGES[0];
 const isMaxed      = u => u.max != null && S.upg[u.id] >= u.max;
 const pourInterval = () => Math.max(0.35, BAL.pourStart * Math.pow(0.88, S.upg.smelt));
@@ -168,7 +169,7 @@ const baseValue    = () => gradeValue() * Math.pow(1.5, S.level - 1) * L.mult * 
 const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
 const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id])
   * (u.id === 'hammer' ? Math.pow(BAL.machGrowth, Math.max(0, S.upg.hammer - MACH_KEEP)) : 1) * L.mult);
-const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * Math.pow(BAL.refGoal, Math.max(0, S.level - REF.unlock + 1)) * L.mult);
+const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * (S.level === 1 ? BAL.firstGoal : 1) * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * Math.pow(BAL.refGoal, Math.max(0, S.level - REF.unlock + 1)) * L.mult);
 const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (BAL.starDiv * L.mult * BAL.goalBase[S.forge] / 500)));
 const boosted      = () => Date.now() < S.boostEnd;
 const canNextForge = () => S.mastered > S.forge && S.forge < FORGES.length - 1;
@@ -329,6 +330,8 @@ class Forge extends Phaser.Scene {
   create() {
     if (!loaded) { load(); loaded = true; }
     L = FORGES[S.forge];
+    // A scene restart (reforge, new forge) keeps this object: drop references to the old scene's objects.
+    this.muteIcon = this.nudge = this.nudgeTag = this.helpC = this.hint = null;
     this.items = []; this.combo = 0; this.fill = 0; this.recent = []; this.taps = 0;
     this.modalOpen = false; this.modalQ = []; this.toastQ = []; this.toasting = false;
     this.boostPulse = null; this.forgePulse = null;
@@ -385,6 +388,8 @@ class Forge extends Phaser.Scene {
     this.buildActionButtons();
     this.buildPanel();
     this.applyLocks();
+    if (S.level === 1 && S.runEarned === 0) this.prefillLine();
+    this.buildBuyNudge();
 
     if (S.stats.taps < 20) {
       this.hint = this.add.text(480, 545, 'Tap machines to time strikes\nTap glowing metal: +25%', {
@@ -396,7 +401,7 @@ class Forge extends Phaser.Scene {
     this.time.addEvent({ delay: 30000, loop: true, callback: save });
     this.time.addEvent({ delay: 500, loop: true, callback: () => this.tick() });
     if (!window.__fdSaveHook) { window.__fdSaveHook = true; document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); }
-    if (!S.seenHelp) this.showHelp();
+    if (!S.seenHelp) this.showHelp(0, true);
     this.offlineEarnings();
     this.dailyReward();
     this.refreshHUD();
@@ -831,13 +836,45 @@ class Forge extends Phaser.Scene {
     if (it.input) it.input.hitArea.setTo(it.width / 2, it.height / 2, 30 / sc);
   }
 
-  pour() {
-    const sp = this.add.sprite(SMELT.x, SMELT.y + 80, 'blob').setDepth(5);
+  makeItem(x, y) {
+    const sp = this.add.sprite(x, y, 'blob').setDepth(5);
     sp.belt = 0; sp.taps = 0; sp.mult = 1; sp.mode = 'fall'; sp.gem = false; sp.folded = false; sp.engraved = false;
     sp.setInteractive(new Phaser.Geom.Circle(18, 18, 30), Phaser.Geom.Circle.Contains);
     this.setItemState(sp, 'liquid');
     sp.on('pointerdown', () => this.tapItem(sp));
     this.items.push(sp);
+    return sp;
+  }
+
+  // A fresh run starts with the line already full, as if the forge had been running:
+  // the first coins land within seconds instead of after the ~20 s trip down all the belts.
+  // Each piece gets the steps of the open machines it has already passed.
+  prefillLine() {
+    const gap = beltSpeed() * pourInterval();
+    const open = this.stations.filter(st => !st.locked && !st.ref);
+    this.belts.slice(0, L.belts.length).forEach((b, bi) => {
+      const len = Math.abs(b.x1 - b.x0);
+      for (let d = 30 + (bi % 2) * gap / 2; d < len - 30; d += gap) {
+        const x = b.x0 + d * b.dir, it = this.makeItem(x, b.y);
+        it.belt = bi; it.mode = 'belt';
+        const passed = (st, sb) => sb < bi || (sb === bi && (x - st.x) * b.dir > 46);
+        // Walk the line in order: belt by belt, machines and the quench in belt order.
+        for (let k = 0; k <= bi; k++) {
+          const B = this.belts[k], steps = open.filter(st => st.belt === k).map(st => ({ x: st.x, st }));
+          if (k === 1 && this.quenchX != null) steps.push({ x: this.quenchX, quench: true });
+          steps.sort((p, q) => (p.x - q.x) * B.dir);
+          for (const sp of steps) {
+            if (sp.quench) { if (k < bi || (x - sp.x) * b.dir > 0) this.quenchQuiet(it); }
+            else if (passed(sp.st, k)) this.applyStrike(sp.st, it);
+          }
+        }
+        it.y = b.y - this.halfH(it);
+      }
+    });
+  }
+
+  pour() {
+    const sp = this.makeItem(SMELT.x, SMELT.y + 80);
     const stream = FROM_FILE.has('pour_fx')
       ? this.add.tileSprite(SMELT.x, SMELT.y + 70, 12, 72, 'pour_fx').setOrigin(0.5, 0).setTileScale(3).setDepth(4)
       : this.add.rectangle(SMELT.x, SMELT.y + 70, 10, 70, 0xff8a2a).setOrigin(0.5, 0).setDepth(4);
@@ -942,6 +979,18 @@ class Forge extends Phaser.Scene {
     const b = this.belts[st.belt], K = KIND[st.kind]; let hit = 0;
     for (const it of this.items) {
       if (it.mode !== 'belt' || it.belt !== st.belt || Math.abs(it.x - st.x) > 46) continue;
+      if (this.applyStrike(st, it)) hit++;
+    }
+    if (st.kind !== 'gem') this.cameras.main.shake(hit ? 90 : 50, hit ? 0.006 : 0.002);
+    this.burst(st.x, b.y - 10, K.fx, hit ? 14 : 4);
+    if (hit) { this.snd(K.sfx); this.floatText(st.x, b.y - 70, K.txt, K.col, 22); }
+    else this.snd('miss');
+  }
+
+  // What one strike does to one piece under the machine; true if it changed it.
+  applyStrike(st, it) {
+    let hit = 0;
+    {
       if (st.kind === 'hammer' && it.state === 'liquid') { it.mult *= 2; this.setItemState(it, 'slab'); hit++; }
       else if (st.kind === 'fold' && it.state === 'slab' && !it.folded) { it.folded = true; it.mult *= 1.5; it.setTint(0xffd070); hit++; }
       else if (st.kind === 'press' && it.state === 'bar') { it.mult *= 3; this.setItemState(it, 'ingot'); hit++; }
@@ -955,10 +1004,12 @@ class Forge extends Phaser.Scene {
         hit++;
       }
     }
-    if (st.kind !== 'gem') this.cameras.main.shake(hit ? 90 : 50, hit ? 0.006 : 0.002);
-    this.burst(st.x, b.y - 10, K.fx, hit ? 14 : 4);
-    if (hit) { this.snd(K.sfx); this.floatText(st.x, b.y - 70, K.txt, K.col, 22); }
-    else this.snd('miss');
+    return hit > 0;
+  }
+
+  quenchQuiet(it) {
+    if (it.state === 'liquid') this.setItemState(it, 'lump');
+    else if (it.state === 'slab') { it.mult *= 1.5; this.setItemState(it, 'bar'); }
   }
 
   quench(it) {
@@ -1140,7 +1191,7 @@ class Forge extends Phaser.Scene {
     this.resetRun();
     this.items.slice().forEach(it => this.removeItem(it));
     this.combo = 0; this.updateCombo(1); this.fill = 0;
-    this.applyLocks(); this.newOrder();
+    this.applyLocks(); this.prefillLine(); this.newOrder();
     this.cameras.main.flash(500, 120, 240, 255);
     this.bigText('REFORGED!\n' + S.stars + ' STARS  (+' + S.stars * 10 + '%)', '#9ff6ff');
     this.snd('reforge');
@@ -1261,9 +1312,26 @@ class Forge extends Phaser.Scene {
     this.refreshHUD(); save();
   }
 
+  // Until the first upgrade is bought, the cheapest card you can afford pulses with a green frame.
+  buildBuyNudge() {
+    if (S.stats.upgrades > 0) return;
+    this.nudge = this.add.rectangle(0, 0, 176, 156).setStrokeStyle(5, 0x7dff8a).setFillStyle(0x7dff8a, 0.12).setDepth(12).setVisible(false);
+    this.nudgeTag = this.add.text(0, 0, 'BUY!', { fontFamily: FONT, fontSize: '22px', color: '#7dff8a', stroke: '#0a1a0a', strokeThickness: 5 }).setOrigin(0.5).setDepth(13).setVisible(false);
+    this.tweens.add({ targets: [this.nudge, this.nudgeTag], alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
+  }
+
+  updateBuyNudge() {
+    if (!this.nudge) return;
+    if (S.stats.upgrades > 0) { this.nudge.destroy(); this.nudgeTag.destroy(); this.nudge = null; return; }
+    const ok = this.btns.filter(b => !isMaxed(b.u) && S.cash >= upgCost(b.u)).sort((a, z) => upgCost(a.u) - upgCost(z.u))[0];
+    this.nudge.setVisible(!!ok); this.nudgeTag.setVisible(!!ok);
+    if (ok) { this.nudge.setPosition(ok.c.x, ok.c.y); this.nudgeTag.setPosition(ok.c.x + 58, ok.c.y - 62); }
+  }
+
   refreshHUD() {
     const maxed = S.level >= MAX_LV;
     this.cashText.setText('$' + fmt(S.cash));
+    this.updateBuyNudge();
     this.lvlText.setText(L.name + '  ·  LV ' + S.level + (maxed ? '  ·  MASTERED' : '  ·  goal $' + fmt(levelGoal())));
     this.setFill(this.goalBar, maxed ? 1 : Math.min(1, S.levelEarned / levelGoal()));
     this.starText.setText(S.stars > 0 ? S.stars + '  +' + S.stars * 10 + '%' : '');
@@ -1338,9 +1406,12 @@ class Forge extends Phaser.Scene {
 
   // ---------- how to play ----------
   // Its own pager (not modal()), so other pop-ups wait until the whole guide is closed.
-  showHelp(page = 0) {
+  // First launch gets the one-page QUICK START; the  ?  button opens the full guide.
+  showHelp(page = 0, quick = false) {
     if (this.helpC) return;
-    const P = [
+    const P = quick ? [
+      ['WELCOME, SMITH!', 'Molten metal rides the belts down to the CASH OUT bin. Every piece pays.\n\nTAP A MACHINE to strike as metal passes under it.\n\nTAP METAL on the belts for +25%.\n\nBuy UPGRADES at the bottom and fill the LEVEL GOAL bar.\n\nTap  ?  (top left) any time for the full guide.'],
+    ] : [
       ['WELCOME, SMITH!', 'The SMELTER (top left) pours molten metal onto the belts.\n\nMachines shape it as it rides down: HAMMER, QUENCH, STAMP PRESS...\n\nEvery piece that drops into the CASH OUT bin earns money.\n\nFill the LEVEL GOAL bar at the top to level up. Reach LV 8 to master the forge and open a new one.'],
       ['WHAT TO TAP', 'MACHINES: they strike on their own, but tap one to strike right now. Time it as metal passes under it.\n\nMETAL: tap pieces riding the belts for +25% value (up to 3 taps each).\n\nGOLD INGOTS: pieces that got every step. Ship them back to back for a PERFECT streak: more cash per piece.'],
       ['UPGRADES', 'Bottom panel, tap a card to buy:\n\nSMELTER: pours metal faster.\nMACHINES: strike faster, so they keep up with the metal.\nMETAL GRADE: every piece is worth +10%.\nCONVEYOR: belts move faster.\n\nKeep MACHINES up with SMELTER and CONVEYOR, or pieces slip by unfinished.'],
@@ -1374,9 +1445,10 @@ class Forge extends Phaser.Scene {
     const show = i => {
       page = i;
       t.setText(P[i][0]); b.setText(P[i][1]);
-      dots.setText(P.map((_, k) => (k === i ? '●' : '○')).join(' '));
+      dots.setText(P.length > 1 ? P.map((_, k) => (k === i ? '●' : '○')).join(' ') : '');
       [back.box, back.tx, back.r].forEach(o => o.setVisible(i > 0));
       next.tx.setText(i < P.length - 1 ? 'NEXT' : "LET'S FORGE!");
+      if (P.length === 1) [next.box, next.tx, next.r].forEach(o => o.setX(W / 2));
     };
     show(page);
     c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 150 });
