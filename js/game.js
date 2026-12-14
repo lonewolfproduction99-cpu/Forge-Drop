@@ -76,12 +76,38 @@ const ACH = [
 ];
 
 // ---------- save data ----------
-const KEY = 'forgedrop_v1';
+const KEY = 'forgedrop_v2';   // v2: fresh start for the refinery / orders / tutorial update
+// Orders: an endless stream, picked at random from the types the player can do right now.
+// need(lv) is the base amount; each order varies it by -20%..+25%. Every 5th order is a BIG ORDER (x2 amount, x3 reward).
+const ORDERS = {
+  any:     { w: 3, need: lv => 16 + lv * 8, desc: n => 'Ship ' + n + ' pieces',
+             hint: 'Every piece that lands in a bin counts, whatever shape it is in. Just keep the forge running: buy SMELTER and CONVEYOR upgrades to ship faster.' },
+  earn:    { w: 2, need: () => 0, desc: n => 'Earn $' + fmt(n) + ' in sales',
+             hint: 'Cash from pieces landing in the bins counts (not order rewards). More value = faster: METAL GRADE, tapping glowing metal, gems and the refinery all help.' },
+  ingot:   { w: 2, need: lv => 6 + lv * 3, desc: n => 'Ship ' + n + ' gold ingots',
+             hint: 'A gold ingot is metal that got EVERY step: hammered, cooled in the QUENCH, then stamped by the STAMP PRESS. If machines miss pieces, tap them to strike, or upgrade MACHINES so they keep up.' },
+  combo:   { w: 1, need: () => 3, desc: n => 'Hit a x' + n + ' PERFECT streak', mult: 1.3, ok: sc => sc.ingotShare() >= 0.5,
+             hint: 'Ship gold ingots back to back: any other piece resets the streak. Tap each machine right as metal passes under it so nothing slips by unfinished. Slowing down helps: fewer pieces, all perfect.' },
+  glow:    { w: 2, need: lv => 10 + lv * 3, desc: n => 'Tap glowing metal ' + n + ' times',
+             hint: 'Tap the metal pieces riding on the belts. Each tap adds +25% to that piece (up to 3 taps per piece).' },
+  strike:  { w: 2, need: lv => 10 + lv * 3, desc: n => 'Hand-strike machines ' + n + ' times',
+             hint: 'Tap any machine (hammer, press...) to make it strike right away. Only strikes while the machine is ready count, so tap again once it lifts back up.' },
+  gem:     { w: 2, need: lv => 4 + lv * 2, desc: n => 'Ship ' + n + ' gem pieces', ok: sc => sc.hasMachine('gem'),
+             hint: 'The GEM SETTER drops gems into cooled metal under it. Tap it when cooled (grey) metal is right below. Gem pieces x2 value.' },
+  fold:    { w: 2, need: lv => 5 + lv * 2, desc: n => 'Ship ' + n + ' folded pieces', ok: sc => sc.hasMachine('fold'),
+             hint: 'The FOLD HAMMER folds hot slabs (already hammered flat, still orange). Tap it when a slab passes under it.' },
+  engrave: { w: 2, need: lv => 4 + lv * 2, desc: n => 'Ship ' + n + ' engraved pieces', ok: sc => sc.hasMachine('engrave'),
+             hint: 'The ENGRAVER marks pieces that were already stamped. Tap it as stamped pieces pass under it.' },
+  refine:  { w: 2, need: lv => 3 + lv, desc: n => 'Ship ' + n + ' polished ingots', ok: sc => sc.refOpen, mult: 1.2,
+             hint: 'Flip the LEVER (end of the bottom belt) to REFINE. Gold ingots then drop to the refinery belt; the POLISHER buffs them. Only gold ingots: anything else gets scrapped!' },
+  plated:  { w: 1, need: lv => 2 + Math.floor(lv / 2), desc: n => 'Ship ' + n + ' gold-plated ingots', ok: sc => sc.refOpen, mult: 1.4,
+             hint: 'Send gold ingots to the refinery with the LEVER. They need both the POLISHER and then the GOLD PLATER: tap them as ingots pass, or upgrade MACHINES.' },
+};
 const freshUpg = () => ({ smelt: 0, hammer: 0, grade: 0, belt: 0, sort: 0 });   // sort = Auto-Sorter bought (0/1)
 const freshStats = () => ({ ingots: 0, gems: 0, taps: 0, bestCombo: 0, orders: 0, upgrades: 0, reforges: 0 });
 let S = { cash: 0, level: 1, levelEarned: 0, runEarned: 0, upg: freshUpg(), last: Date.now(), rate: 0,
           stars: 0, boostEnd: 0, boostReady: 0, lastDay: '', streak: 0, order: null,
-          forge: 0, mastered: 0, stats: freshStats(), ach: [], muted: false, lever: 'cash', autoOn: true };
+          forge: 0, mastered: 0, stats: freshStats(), ach: [], muted: false, lever: 'cash', autoOn: true, seenHelp: false };
 // Saves go through Playgama Bridge storage (the platform picks local or cloud), never localStorage.
 // SAVED holds what bridge.storage returned at startup; load() merges it over the defaults.
 const BR = window.bridge || null;
@@ -357,6 +383,7 @@ class Forge extends Phaser.Scene {
     this.time.addEvent({ delay: 30000, loop: true, callback: save });
     this.time.addEvent({ delay: 500, loop: true, callback: () => this.tick() });
     if (!window.__fdSaveHook) { window.__fdSaveHook = true; document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); }
+    if (!S.seenHelp) this.showHelp();
     this.offlineEarnings();
     this.dailyReward();
     this.refreshHUD();
@@ -637,6 +664,10 @@ class Forge extends Phaser.Scene {
     this.nine(34, 112, 52, 44, 'button', 0x4a4a52).setDepth(20);
     this.muteIcon = this.add.image(34, 112, S.muted ? 'sound_off' : 'sound_on').setScale(texScale('sound_on')).setDepth(20);
     this.hit(34, 112, 52, 44, () => { S.muted = !S.muted; this.applyAudio(); if (!S.muted) { this.startMusic(); this.snd('click'); } save(); }).setDepth(21);
+    // Help: brings the how-to-play panel back any time.
+    this.nine(94, 112, 52, 44, 'button', 0x2a6a9a).setDepth(20);
+    this.add.text(94, 112, '?', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', stroke: '#0a1a2a', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
+    this.hit(94, 112, 52, 44, () => { this.snd('click'); this.showHelp(); }).setDepth(21);
     this.rateText = this.add.text(W - 16, 14, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '20px', color: '#d8c0a0' }).setOrigin(1, 0).setDepth(20);
     this.boostTag = this.add.text(W - 16, 42, '', { fontFamily: FONT, fontSize: '18px', color: '#ff7ae0' }).setOrigin(1, 0).setDepth(20);
     this.comboText = this.add.text(L.combo[0], L.combo[1], '', { fontFamily: FONT, fontSize: '26px', color: '#ffd24a', align: 'center', stroke: '#2a1200', strokeThickness: 6 }).setOrigin(0.5).setDepth(20);
@@ -645,13 +676,17 @@ class Forge extends Phaser.Scene {
   buildOrderCard() {
     const c = this.add.container(580, 188).setDepth(19);
     const bg = this.nine(0, 0, 250, 104, 'panel', 0x8a8070);
-    const title = this.add.text(-112, -44, 'ORDER', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' });
+    const title = this.orderTitle = this.add.text(-112, -44, 'ORDER', { fontFamily: FONT, fontSize: '16px', color: '#ffd24a' });
     this.orderDesc = this.add.text(-112, -22, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '16px', color: '#f0e0c8', wordWrap: { width: 225 } });
     const framed = FROM_FILE.has('bar');
     const barBg = framed ? this.nine(0, 20, 228, 15, 'bar', 0xffffff, 2) : this.add.rectangle(-112, 20, 224, 12, 0x1a0f08).setOrigin(0, 0.5);
     this.orderBar = framed ? this.fillBar(-111, 20, 222, 9, 0x7dff8a) : this.add.rectangle(-112, 20, 224, 12, 0x7dff8a).setOrigin(0, 0.5);
     this.orderReward = this.add.text(-112, 30, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '15px', color: '#7dff8a' });
-    c.add([bg, title, this.orderDesc, barBg, this.orderBar, this.orderReward]);
+    // Little "i" button: tip on how to finish this order.
+    const ib = this.nine(104, -34, 30, 30, 'button', 0x2a6a9a, 6);
+    const it = this.add.text(104, -34, 'i', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#0a1a2a', strokeThickness: 3 }).setOrigin(0.5);
+    const ih = this.add.rectangle(104, -34, 48, 48, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.showOrderHint());
+    c.add([bg, title, this.orderDesc, barBg, this.orderBar, this.orderReward, ib, it, ih]);
     this.orderCard = c;
   }
 
@@ -716,6 +751,7 @@ class Forge extends Phaser.Scene {
   // ---------- main loop ----------
   update(time, delta) {
     const dt = Math.min(delta / 1000, 0.1);
+    this.gameT = (this.gameT || 0) + dt;
     this.fill += dt / pourInterval();
     if (this.fill >= 1) { this.fill -= 1; this.pour(); }
     this.drawFill(time);
@@ -881,6 +917,7 @@ class Forge extends Phaser.Scene {
   strike(st, manual) {
     if (st.busy) return;
     st.busy = true; st.timer = 0;
+    if (manual) this.orderEvent('strike');
     const f = strikeAnim();
     this.tweens.add({ targets: st.c, y: st.slamY, duration: (manual ? 60 : 90) * f, ease: 'Quad.easeIn', onComplete: () => {
       this.impact(st);
@@ -925,7 +962,7 @@ class Forge extends Phaser.Scene {
   tapItem(it) {
     this.tapped();
     if (it.taps >= 3) { this.burst(it.x, it.y, 0x888888, 3); return; }
-    it.taps++; it.mult *= 1.25;
+    it.taps++; it.mult *= 1.25; this.orderEvent('glow');
     this.burst(it.x, it.y, 0xfff0c0, 6);
     this.floatText(it.x, it.y - 30, it.taps === 3 ? 'MAX!' : '+25%', '#fff0c0', 18);
     this.tweens.add({ targets: it, scaleX: it.baseScale * 1.35, scaleY: it.baseScale * 0.7, duration: 60, yoyo: true });
@@ -956,7 +993,9 @@ class Forge extends Phaser.Scene {
       { rate: perfect ? 1 + Math.min(this.combo, MAXCOMBO) * 0.03 : 0.8, volume: perfect ? 0.6 : 0.4 });
     this.updateCombo(cm);
     this.addCash(v);
-    this.progressOrder(perfect, gem);
+    (this.shipLog = this.shipLog || []).push(it.state === 'ingot'); if (this.shipLog.length > 20) this.shipLog.shift();
+    this.orderEvent('ship', it);
+    this.orderEvent('earn', null, v);
   }
 
   updateCombo(cm) {
@@ -967,47 +1006,82 @@ class Forge extends Phaser.Scene {
     } else this.comboText.setText('');
   }
 
-  addCash(v) {
+  addCash(v, sale = true) {
     S.cash += v; S.levelEarned += v; S.runEarned += v;
     this.recent.push([this.time.now, v]);
+    if (sale) { const a = this.sales = this.sales || [], now = this.gameT || 0; a.push([now, v]); while (a.length && now - a[0][0] > 20) a.shift(); }
     if (S.level < MAX_LV && S.levelEarned >= levelGoal()) this.levelUp();
     this.refreshHUD();
   }
 
   // ---------- orders ----------
+  // Sales per second over the last 20 s of game time (piece cash only), used to size 'earn' orders.
+  salesRate() { const a = this.sales || [], now = this.gameT || 0; const w = Math.min(20, Math.max(5, now)); return a.filter(r => now - r[0] < w).reduce((x, r) => x + r[1], 0) / w; }
+
+  // Share of gold ingots among the last 20 shipped pieces (streak orders are only offered when a streak is realistic).
+  ingotShare() { const a = this.shipLog || []; return a.length < 10 ? 0 : a.filter(Boolean).length / a.length; }
+
+  hasMachine(k) { return this.stations.some(st => st.kind === k && !st.locked); }
+
   newOrder() {
-    const lv = S.level, opts = ['any', 'ingot', 'combo'];
-    if (lv >= 3) opts.push('gem', 'gem');
-    const type = Phaser.Utils.Array.GetRandom(opts);
-    const need = type === 'any' ? 20 + lv * 10 : type === 'ingot' ? 10 + lv * 5 : type === 'combo' ? Math.min(MAXCOMBO, 3 + lv) : 6 + lv * 3;
-    S.order = { type, need, have: 0, reward: Math.ceil(levelGoal() * BAL.orderReward) };
+    const lv = S.level, last = S.order && S.order.type;
+    const pool = [];
+    for (const [k, t] of Object.entries(ORDERS)) if (k !== last && (!t.ok || t.ok(this))) for (let i = 0; i < t.w; i++) pool.push(k);
+    const num = S.stats.orders + 1, big = num % 5 === 0;
+    const type = num === 1 ? 'any' : Phaser.Utils.Array.GetRandom(pool), T = ORDERS[type];   // first ever order: the easy one
+    // 'earn' is sized from what the forge makes right now (about 1-2 minutes of sales), so it is always reachable.
+    let need = type === 'earn' ? Math.min(levelGoal() * 0.25, this.salesRate() > 0 ? this.salesRate() * 60 : levelGoal() * 0.05) : T.need(lv);
+    if (type !== 'combo') need = need * Phaser.Math.FloatBetween(0.8, 1.25) * (big ? 2 : 1);
+    need = type === 'earn' ? Math.ceil(need) : Math.max(2, Math.round(need));
+    const reward = Math.ceil(levelGoal() * BAL.orderReward * (T.mult || 1) * (big ? 3 : 1));
+    S.order = { type, need, have: 0, reward, big, num };
     this.refreshOrder();
   }
 
-  progressOrder(perfect, gem) {
-    const o = S.order; if (!o) return;
-    if (o.type === 'any') o.have++;
-    else if (o.type === 'ingot' && perfect) o.have++;
-    else if (o.type === 'gem' && gem) o.have++;
-    else if (o.type === 'combo') o.have = Math.max(o.have, this.combo);
+  // ev: 'ship' (a piece landed in a bin), 'earn' (cash from it), 'glow' (tapped metal), 'strike' (hand-struck machine).
+  orderEvent(ev, it, v) {
+    const o = S.order; if (!o || !ORDERS[o.type]) return;
+    const ship = ev === 'ship';
+    switch (o.type) {
+      case 'any':     if (ship) o.have++; break;
+      case 'ingot':   if (ship && it.state === 'ingot') o.have++; break;
+      case 'gem':     if (ship && it.gem) o.have++; break;
+      case 'fold':    if (ship && it.folded) o.have++; break;
+      case 'engrave': if (ship && it.engraved) o.have++; break;
+      case 'refine':  if (ship && it.polished) o.have++; break;
+      case 'plated':  if (ship && it.plated) o.have++; break;
+      case 'combo':   if (ship) o.have = Math.max(o.have, this.combo); break;
+      case 'glow':    if (ev === 'glow') o.have++; break;
+      case 'strike':  if (ev === 'strike') o.have++; break;
+      case 'earn':    if (ev === 'earn') o.have += v; break;
+    }
     if (o.have >= o.need) {
       const r = o.reward;
       S.stats.orders++;
-      this.addCash(r);
-      this.bigText('ORDER COMPLETE!\n+$' + fmt(r), '#7dff8a');
+      S.order = null;
+      this.addCash(r, false);
+      this.bigText((o.big ? 'BIG ORDER DONE!' : 'ORDER COMPLETE!') + '\n+$' + fmt(r), '#7dff8a');
       this.snd('order');
-      this.burst(this.orderCard.x, this.orderCard.y, 0x7dff8a, 20);
-      this.newOrder();
+      this.burst(this.orderCard.x, this.orderCard.y, 0x7dff8a, o.big ? 36 : 20);
+      this.newOrder(); save();
     }
     this.refreshOrder();
   }
 
   refreshOrder() {
-    const o = S.order; if (!o || !this.orderDesc) return;
-    const d = { any: 'Ship ' + o.need + ' pieces', ingot: 'Ship ' + o.need + ' gold ingots', combo: 'Hit a ×' + o.need + ' perfect streak', gem: 'Ship ' + o.need + ' gem pieces' }[o.type];
-    this.orderDesc.setText(d + '  (' + Math.min(o.have, o.need) + '/' + o.need + ')');
+    const o = S.order; if (!this.orderDesc) return;
+    if (!o || !ORDERS[o.type]) { this.newOrder(); return; }
+    const f = n => o.type === 'earn' ? '$' + fmt(n) : n;
+    this.orderTitle.setText((o.big ? 'BIG ORDER #' : 'ORDER #') + (o.num || S.stats.orders + 1)).setColor(o.big ? '#ff9a3a' : '#ffd24a');
+    this.orderDesc.setText(ORDERS[o.type].desc(o.need) + '  (' + f(Math.min(o.have, o.need)) + '/' + f(o.need) + ')');
     this.setFill(this.orderBar, Math.min(1, o.have / o.need));
     this.orderReward.setText('Reward $' + fmt(o.reward));
+  }
+
+  showOrderHint() {
+    const o = S.order; if (!o || !ORDERS[o.type]) return;
+    this.snd('click');
+    this.modal('ORDER TIP', ORDERS[o.type].desc(o.need) + '\n\n' + ORDERS[o.type].hint + '\n\nEvery finished order gives a new one. Every 5th is a BIG ORDER: double size, triple reward.\nNot your thing? Tap NEW ORDER to swap it.', [{ label: 'GOT IT' }, { label: 'NEW ORDER', color: 0x8a5a2a, cb: () => { this.newOrder(); this.toast('New order!'); save(); } }], null, { size: 22 });
   }
 
   // ---------- progression ----------
@@ -1100,8 +1174,8 @@ class Forge extends Phaser.Scene {
     if (away < 60 || !(S.rate > 0)) return;
     const earn = S.rate * Math.min(away, 7200) * 0.25;
     this.modal('WELCOME BACK', 'Your forge kept working for ' + mmss(Math.min(away, 7200)) + '\nand made $' + fmt(earn),
-      [{ label: 'COLLECT', cb: () => { this.addCash(earn); interstitial('welcome_back'); } }]
-        .concat(ADS.rewarded() ? [{ label: '2× CASH', icon: 'ad', color: 0x9a3aaa, cb: () => this.showRewarded('offline_double', () => this.addCash(earn * 2)) }] : []));
+      [{ label: 'COLLECT', cb: () => { this.addCash(earn, false); interstitial('welcome_back'); } }]
+        .concat(ADS.rewarded() ? [{ label: '2× CASH', icon: 'ad', color: 0x9a3aaa, cb: () => this.showRewarded('offline_double', () => this.addCash(earn * 2, false)) }] : []));
   }
 
   dailyReward() {
@@ -1113,7 +1187,7 @@ class Forge extends Phaser.Scene {
     const cash = Math.max(30 * L.mult, S.rate * 90) * day;
     const star = day === 7;
     this.modal('DAILY REWARD', 'Day ' + day + ' of 7 · streak ' + S.streak + '\n+$' + fmt(cash) + (star ? '  +1 Forge Star!' : '') + '\n\n\nCome back tomorrow for more!',
-      [{ label: 'CLAIM', cb: () => { this.addCash(cash); if (star) { S.stars++; this.refreshHUD(); } save(); } }],
+      [{ label: 'CLAIM', cb: () => { this.addCash(cash, false); if (star) { S.stars++; this.refreshHUD(); } save(); } }],
       c => {
         for (let i = 1; i <= 7; i++) {
           const x = W / 2 + (i - 4) * 70, y = 656;
@@ -1249,6 +1323,52 @@ class Forge extends Phaser.Scene {
     c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 150 });
   }
 
+  // ---------- how to play ----------
+  // Its own pager (not modal()), so other pop-ups wait until the whole guide is closed.
+  showHelp(page = 0) {
+    if (this.helpC) return;
+    const P = [
+      ['WELCOME, SMITH!', 'The SMELTER (top left) pours molten metal onto the belts.\n\nMachines shape it as it rides down: HAMMER, QUENCH, STAMP PRESS...\n\nEvery piece that drops into the CASH OUT bin earns money.\n\nFill the LEVEL GOAL bar at the top to level up. Reach LV 8 to master the forge and open a new one.'],
+      ['WHAT TO TAP', 'MACHINES: they strike on their own, but tap one to strike right now. Time it as metal passes under it.\n\nMETAL: tap pieces riding the belts for +25% value (up to 3 taps each).\n\nGOLD INGOTS: pieces that got every step. Ship them back to back for a PERFECT streak: more cash per piece.'],
+      ['UPGRADES', 'Bottom panel, tap a card to buy:\n\nSMELTER: pours metal faster.\nMACHINES: strike faster, so they keep up with the metal.\nMETAL GRADE: every piece is worth +10%.\nCONVEYOR: belts move faster.\n\nKeep MACHINES up with SMELTER and CONVEYOR, or pieces slip by unfinished.'],
+      ['ORDERS & BUTTONS', 'ORDER card (top right): finish it for bonus cash. A new one comes right after, forever. Tap the  i  for a tip.\n\nREFORGE (from LV 5): start the forge over for STARS: +10% cash each, forever.\nNEW FORGE: opens after LV 8.\n\nTrophies and sound are top left. Tap  ?  to see this guide again.'],
+      ['THE REFINERY', 'Opens at LV 5, on the belt along the bottom.\n\nFlip the LEVER at the end of the last belt:\nLEFT = REFINE: gold ingots get POLISHED (x1.5) and GOLD PLATED (x2).\nRIGHT = CASH OUT as usual.\n\nOnly gold ingots can be refined: anything else is SCRAPPED. The AUTO-SORTER can flip the lever for you.'],
+    ];
+    const prevOpen = this.modalOpen; this.modalOpen = true;
+    const c = this.helpC = this.add.container(0, 0).setDepth(110);
+    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive();
+    const panel = this.nine(W / 2, 620, 640, 760, 'panel', 0x6a6058);
+    const t = this.add.text(W / 2, 300, '', { fontFamily: FONT, fontSize: '38px', color: '#ffd24a', align: 'center' }).setOrigin(0.5);
+    const b = this.add.text(W / 2, 350, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '24px', color: '#f0e0c8', align: 'center', wordWrap: { width: 570 }, lineSpacing: 6 }).setOrigin(0.5, 0);
+    const dots = this.add.text(W / 2, 865, '', { fontFamily: FONT, fontSize: '28px', color: '#ffd24a' }).setOrigin(0.5);
+    c.add([dim, panel, t, b, dots]);
+    const btn = (x, w, label, color, cb) => {
+      const box = this.nine(x, 935, w, 76, 'button', color);
+      const tx = this.add.text(x, 935, label, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', stroke: '#1a0a00', strokeThickness: 3 }).setOrigin(0.5);
+      const r = this.add.rectangle(x, 935, w, 76, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.snd('click'); cb(); });
+      c.add([box, tx, r]); return { box, tx, r };
+    };
+    const close = () => {
+      c.destroy(); this.helpC = null; this.modalOpen = prevOpen;
+      if (!S.seenHelp) { S.seenHelp = true; save(); }
+      if (!this.modalOpen) { const n = this.modalQ.shift(); if (n) this.modal(...n); }
+    };
+    const back = btn(160, 180, 'BACK', 0x5a5a62, () => show(page - 1));
+    const next = btn(W / 2 + 120, 300, '', 0x4a9a3a, () => (page < P.length - 1 ? show(page + 1) : close()));
+    const skip = this.add.text(W - 70, 280, 'X', { fontFamily: FONT, fontSize: '34px', color: '#f0e0c8', stroke: '#1a0a00', strokeThickness: 4 }).setOrigin(0.5);
+    const skipHit = this.add.rectangle(W - 70, 280, 70, 70, 0x000000, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.snd('click'); close(); });
+    c.add([skip, skipHit]);
+    const show = i => {
+      page = i;
+      t.setText(P[i][0]); b.setText(P[i][1]);
+      dots.setText(P.map((_, k) => (k === i ? '●' : '○')).join(' '));
+      [back.box, back.tx, back.r].forEach(o => o.setVisible(i > 0));
+      next.tx.setText(i < P.length - 1 ? 'NEXT' : "LET'S FORGE!");
+    };
+    show(page);
+    c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 150 });
+  }
+
   tapped() {
     this.taps++; S.stats.taps++;
     if (this.hint && this.taps >= 6) { const h = this.hint; this.hint = null; this.tweens.add({ targets: h, alpha: 0, duration: 400, onComplete: () => h.destroy() }); }
@@ -1309,6 +1429,7 @@ const start = () => { if (started) return; started = true;
   });
   platformHooks(game);
   window.__fdGame = game;
+  window.__fdState = () => S;   // read-only peek for automated tests
 };
 // Before the game starts: read the save from Bridge storage and wait for the (local) font.
 const fontsReady = () => { try { return Promise.all([document.fonts.load('700 20px "Pixelify Sans"'), document.fonts.load('400 20px "Pixelify Sans"')]); } catch (e) { return Promise.resolve(); } };

@@ -32,7 +32,7 @@ Progression and retention:
 - Upgrades: Smelter (max Lv 12), Machines (max 14), Conveyor (max 21): cost ×1.35 per level; at max they show MAX. Metal Grade: +10% worth per level (compounding), cost ×1.22, no cap. All scaled by forge multiplier.
 - Forge level goal: goalBase × goalGrowth^(level−1) × forge mult, per forge: Iron Works 500 × 5.3, Copper Canyon 1500 × 6.0, Starmetal 2500 × 6.6. Metal worth ×1.5 per level. All balance knobs are in `BAL` near the top of index.html.
 - Forge Stars on reforge: floor(sqrt(runEarned / (100000 × forge mult × goalBase/500))) → about 12 / 17 / 22 stars when reforging at mastery.
-- Orders pay 15% of the current level goal (`BAL.orderReward`); piece counts grow with level so a fast smelter can't farm them.
+- Orders pay 15% of the current level goal (`BAL.orderReward`, times the type's `mult`); piece counts grow with level so a fast smelter can't farm them. 'Earn' orders are sized from the live sales rate (~60 s, order/offline/daily cash excluded), streak orders (x3) only appear when ≥50% of the last 20 pieces were gold ingots.
 - Balance targets (bot play-tests, cheapest-upgrade buyer; casual = catches ~half the strikes):
 
   | Forge | Casual, straight in | Casual, reforged first | Idle, straight in |
@@ -44,8 +44,10 @@ Progression and retention:
   Known: the last level of Copper/Starmetal has 2–3 min stretches with nothing to buy (more for idle). A superhuman bot (every strike perfect, every piece tapped 3×) masters Iron Works in ~3 min. Max level 8 = forge mastered (+25% value everywhere, unlocks next forge).
 - 3 forges in `FORGES` (Iron Works ×1, Copper Canyon ×12, Starmetal Foundry ×150), each with its own belts, quench position, machine list, palette.
 - Reforge from LV 5: reset run for Forge Stars (+10% each; formula above).
-- Orders card (ship N pieces / ingots / gems, or hit a streak), daily reward 7-day streak (day 7 = star), offline earnings (25% rate, 2 h cap) with 2× ad option, 2× cash boost (60 s, 2 min cooldown), 14 trophies at +2% each.
-- Save: Playgama Bridge storage (`bridge.storage`), key `forgedrop_v1`, object `S` as JSON. Read once before the game starts (`readSave()`), merged over defaults in `load()`. Written by `save()` on meaningful changes, every 30 s, and on hide/pause; skipped when nothing changed. Never use localStorage directly. Keep old saves loading when adding fields.
+- Orders card: endless, random from `ORDERS` (ship pieces / gold ingots / gems / folded / engraved / polished / plated, earn $, tap metal, hand-strike, streak), only types the player can do now, never the same twice in a row, ±20% amounts, every 5th a BIG ORDER (x2 size, x3 reward). The `i` button shows a tip and a free NEW ORDER swap.
+- How-to-play guide (5 pages, `showHelp`): opens on first launch (`S.seenHelp`), and from the `?` button next to sound.
+- daily reward 7-day streak (day 7 = star), offline earnings (25% rate, 2 h cap) with 2× ad option, 2× cash boost (60 s, 2 min cooldown), 14 trophies at +2% each.
+- Save: Playgama Bridge storage (`bridge.storage`), key `forgedrop_v2` (bumped from v1 to give a fresh start with the refinery/orders/tutorial update), object `S` as JSON. Read once before the game starts (`readSave()`), merged over defaults in `load()`. Written by `save()` on meaningful changes, every 30 s, and on hide/pause; skipped when nothing changed. Never use localStorage directly. Keep old saves loading when adding fields.
 
 ## Playgama Bridge (in js/game.js)
 
@@ -61,7 +63,7 @@ Progression and retention:
 - Top constants: `MAX_LV`, `REFORGE_LV`, `FORGES` (layouts), `KIND` (machine look/sound/speed), `UPG`, `ACH`.
 - Tuning functions: `pourInterval`, `cycleFor`, `baseValue`, `beltSpeed`, `upgCost`, `levelGoal`, `starsOnReforge`.
 - Scene: `create` → build functions (`buildSmelter`, `buildStation`, `buildQuench`, `buildBin`, `buildHUD`, `buildOrderCard`, `buildActionButtons`, `buildPanel`); `update` moves items; `impact` applies machine effects; `cashOut`, orders, `levelUp`, `reforge`, `tryNextForge`, `showRewarded`, `dailyReward`, `offlineEarnings`, `checkAch`, `modal`, juice helpers.
-- Layout rules that keep machines from overlapping: belts at y 410 / 670 / 930; HUD above y 130; order card top-right (455–705, 136–240); bottom action buttons y 1018; upgrade panel y 1064+. Station gantry heights: belt 1 ≤ 212, belt 2 ≤ 150, belt 3 ≤ 180, and labels must clear the quench tank.
+- Layout rules that keep machines from overlapping: belts at y 410 / 650 / 870, refinery belt 1010; HUD above y 130; order card top-right (455–705, 136–240); action buttons in a row at y 1089 on top of the upgrade panel; upgrade cards y 1191 (168×148). Station gantry heights: belt 1 ≤ 212, belt 2 ≤ 150, belt 3 ≤ 145, and labels must clear the quench tank.
 
 ## Next tasks (in priority order)
 
