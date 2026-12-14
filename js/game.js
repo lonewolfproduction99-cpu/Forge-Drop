@@ -270,7 +270,7 @@ const ASSETS = {
     click:   0.5,   // UI buttons, buying upgrades (Kenney Interface Sounds)
     error:   0.45,  // can't afford / not ready (Kenney Interface Sounds)
   },
-  music: { file: 'music', vol: 0.35 },
+  music: { file: 'music', vol: 0.3 },   // Calm Track (pmiller, CC0), ambient loop
 };
 const FROM_FILE = new Set(); // keys that loaded from a real file
 const FAILED = new Set();    // keys whose file is missing: don't re-request on scene restart

@@ -24,7 +24,8 @@ Put files in the folder shown. Update the Status column when an asset is in the 
 | Level up / order complete | audio/sfx | Level up, power up, Coin get, wobbleboxx: https://opengameart.org/content/level-up-power-up-coin-get-13-sounds | CC0 | Optional: "WobbleBoxx Workshop" | In: `sfx/levelup` = Rise03, `sfx/order` = Rise02, `sfx/reforge` = Rise07 |
 | UI clicks | audio/sfx | Interface Sounds, Kenney (OpenGameArt mirror): https://opengameart.org/content/interface-sounds | CC0 | No | In: `sfx/click` = click_001, `sfx/error` = error_004 |
 | Smelter pour | audio/sfx | 40 CC0 water / splash / slime SFX, rubberduck: https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 | No | In: `sfx/pour` = slime_02 |
-| Music | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | In: `music/music` = game_3.mp3 |
+| Music | audio/music | Calm Track, pmiller (posted 2020, made by the composer): https://opengameart.org/content/calm-track | CC0 | No | In: `music/music` = calm_track-loop.ogg (4:09 seamless loop), re-encoded to mp3 96k + ogg |
+| Music (previous) | audio/music | 8 Bit Concentration Loop, cosmac: https://opengameart.org/node/174038 | CC0 | No | Kept as `music/music_8bit.*`, not loaded |
 | Music alt | audio/music | Flowerbed Fields [Loop], Zane Little: https://opengameart.org/content/flowerbed-fields-loop | CC0 | No | Not used |
 
 Refinery (added later), all the developer's own art:
