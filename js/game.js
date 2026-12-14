@@ -276,6 +276,9 @@ const FROM_FILE = new Set(); // keys that loaded from a real file
 const FAILED = new Set();    // keys whose file is missing: don't re-request on scene restart
 // MP3 first: every current browser plays it, and some hosts only accept MP3/WAV. .ogg is a backup.
 const audioFiles = k => ['mp3', 'ogg'].map(e => 'assets/audio/' + (k === 'music' ? 'music/' : 'sfx/') + k + '.' + e);
+// Extra world drawn past the 720x1280 play area, so wide, square and tall windows show no empty bars.
+// A multiple of the brick (48) and panel strip (72) tile widths keeps their pattern in step.
+const PAD = 2880;
 const texScale = k => (FROM_FILE.has(k) && ASSETS.images[k] ? ASSETS.images[k].scale : 1);
 
 const FONT = '"Pixelify Sans", Arial Black, Arial, sans-serif';
@@ -333,6 +336,16 @@ class Forge extends Phaser.Scene {
     this.applyAudio();
     this.startMusic();
     this.drawBackground();
+    // EXPAND scaling: the canvas fills the window; keep the 720x1280 play area centred in it.
+    // In EXPAND mode the scale manager's baseSize is the expanded view, and the camera does not follow it on its own.
+    const centre = () => {
+      const c = this.cameras.main, v = this.scale.baseSize;
+      c.setSize(v.width, v.height);
+      c.setScroll(Math.round((W - v.width) / 2), Math.round((H - v.height) / 2));
+    };
+    centre();
+    this.scale.on('resize', centre);
+    this.events.once('shutdown', () => this.scale.off('resize', centre));
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     // Main belts + the refinery belt (index 3), which starts under the lever at the end of the last belt.
@@ -466,15 +479,15 @@ class Forge extends Phaser.Scene {
 
   drawBackground() {
     const bg = this.add.graphics();
-    bg.fillStyle(L.pal.bg, 1); bg.fillRect(0, 0, W, H);
+    bg.fillStyle(L.pal.bg, 1); bg.fillRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
     if (FROM_FILE.has('bricks')) {
       const s = texScale('bricks');
-      this.add.tileSprite(W / 2, 600, W, 920, 'bricks').setTileScale(s).setTint(L.pal.glow).setAlpha(0.09);
+      this.add.tileSprite(W / 2, 600, W + 2 * PAD, 920, 'bricks').setTileScale(s).setTint(L.pal.glow).setAlpha(0.09);
     } else {
       bg.fillStyle(L.pal.brick, 1);
       for (let y = 140; y < 1060; y += 40) {
         const off = ((y / 40) % 2) * 30 - 30;
-        for (let x = off; x < W; x += 60) bg.fillRect(x + 2, y + 2, 56, 36);
+        for (let x = off - PAD; x < W + PAD; x += 60) bg.fillRect(x + 2, y + 2, 56, 36);
       }
     }
     const glow = FROM_FILE.has('glow')
@@ -733,8 +746,8 @@ class Forge extends Phaser.Scene {
   }
 
   buildPanel() {
-    if (FROM_FILE.has('panel_strip')) this.add.tileSprite(0, 1064, W, 216, 'panel_strip').setOrigin(0).setTileScale(3).setDepth(10);
-    else this.add.rectangle(W / 2, 1172, W, 216, 0x0e0908).setDepth(10);
+    if (FROM_FILE.has('panel_strip')) this.add.tileSprite(-PAD, 1064, W + 2 * PAD, 216 + PAD, 'panel_strip').setOrigin(0).setTileScale(3).setDepth(10);
+    else this.add.rectangle(W / 2, 1064 + (216 + PAD) / 2, W + 2 * PAD, 216 + PAD, 0x0e0908).setDepth(10);
     this.btns = UPG.map((u, i) => {
       const c = this.add.container(12 + i * 176 + 84, 1191).setDepth(11);
       const bg = this.nine(0, 0, 168, 148, 'panel', 0x909090);
@@ -1304,7 +1317,7 @@ class Forge extends Phaser.Scene {
     const py = 640, ph = tall ? 960 : 520;
     const ty = py - ph / 2 + (title.includes('\n') ? 70 : 55), by = py + ph / 2 - 70;
     const c = this.add.container(0, 0).setDepth(100);
-    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setInteractive();
+    const dim = this.add.rectangle(W / 2, H / 2, W + 2 * PAD, H + 2 * PAD, 0x000000, 0.65).setInteractive();
     const panel = this.nine(W / 2, py, 640, ph, 'panel', 0x6a6058);
     const t = this.add.text(W / 2, ty, title, { fontFamily: FONT, fontSize: '36px', color: '#ffd24a', align: 'center' }).setOrigin(0.5);
     const b = this.add.text(W / 2, (ty + by) / 2 + 10, body, { fontFamily: FONT, fontStyle: 'bold', fontSize: ((opts && opts.size) || 23) + 'px', color: '#f0e0c8', align: 'center', wordWrap: { width: 590 }, lineSpacing: 4 }).setOrigin(0.5);
@@ -1336,7 +1349,7 @@ class Forge extends Phaser.Scene {
     ];
     const prevOpen = this.modalOpen; this.modalOpen = true;
     const c = this.helpC = this.add.container(0, 0).setDepth(110);
-    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive();
+    const dim = this.add.rectangle(W / 2, H / 2, W + 2 * PAD, H + 2 * PAD, 0x000000, 0.7).setInteractive();
     const panel = this.nine(W / 2, 620, 640, 760, 'panel', 0x6a6058);
     const t = this.add.text(W / 2, 300, '', { fontFamily: FONT, fontSize: '38px', color: '#ffd24a', align: 'center' }).setOrigin(0.5);
     const b = this.add.text(W / 2, 350, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '24px', color: '#f0e0c8', align: 'center', wordWrap: { width: 570 }, lineSpacing: 6 }).setOrigin(0.5, 0);
@@ -1424,7 +1437,7 @@ const start = () => { if (started) return; started = true;
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#1a1210',
     pixelArt: true,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [Forge],
   });
   platformHooks(game);

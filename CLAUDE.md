@@ -8,7 +8,7 @@ Portrait idle/clicker game for mobile and web. Molten metal pours from a smelter
 - `index.html` is a small boot page: it loads `lib/playgama-bridge.js` first, runs `bridge.initialize()`, then loads Phaser and `js/game.js` (one scene class `Forge`, ~1050 lines).
 - `playgama-bridge-config.json` (next to index.html) lists the ad placements: interstitial `level_completed`, `reforge`, `forge_moved`, `welcome_back`; rewarded `cash_boost`, `offline_double`.
 - Run locally with any static server from this folder, e.g. `python -m http.server 8080` or `npx serve .`, then open on a phone over LAN to test touch.
-- Canvas is 720×1280, `Phaser.Scale.FIT`. Font: Pixelify Sans, bundled in `fonts/` (`@font-face` in index.html); the game waits for it before starting.
+- Play area is 720×1280, `Phaser.Scale.EXPAND`: the canvas fills any window and the camera keeps the play area centred (`centre()` in create, re-run on scale `resize`, sized from `scale.baseSize`). Backgrounds, the panel strip and modal dims extend `PAD` (2880) past the play area, so nothing important may sit outside 0..720 × 0..1280, and anything parked off-screen there would now show. Font: Pixelify Sans, bundled in `fonts/` (`@font-face` in index.html); the game waits for it before starting.
 - Real assets load from `assets/` (list in `ASSETS`, see `assets/README.md`); missing images fall back to generated textures (`makeTextures()`); there is no synth any more, a missing sound is silent.
 - UI boxes are 9-slices drawn by `this.nine(x, y, w, h, key, tint)` (9 images, works on Canvas and WebGL; `.paint(color)` re-tints). Invisible rectangles on top take the taps. Belt items (`blob`, `slab`, `ingot`) and the smelter (`smelter`, `smelter_fill`: the fill's top rows ride on the metal level, cropped at the window bottom) are the developer's own drawings (brightened copies; `*_original.png` untouched). `pixelArt: true` is on.
 
@@ -69,8 +69,8 @@ Progression and retention:
 
 1. **Swap in real assets.** Load them in a `preload()` from `assets/` and replace generated textures/shapes and `beep()` calls. Keep code tinting: belt items are drawn light gray so one sprite per shape is tinted per metal state (`ITEM_LOOK`). Use `pixelArt: true` in the game config. See `CREDITS.md` for every chosen asset and its license.
 2. **Split into files**: started (boot page + `js/game.js`). Further split (scene, data/config, save, ui) is optional; a small Vite setup is fine.
-3. **Playgama**: draft game "Forge Drop" id `cmxnnp3ao08hoih0hjlrlw5q4`; 3 covers uploaded; archive `forge-drop-1.0.0` uploaded 2026-12-14, build check PASSED (Bridge 2.5.2). Zip = git-tracked index.html, playgama-bridge-config.json, js, lib, fonts, assets minus *_original.* and music_8bit.*. Next: certification in the QA tool, form, square-window fill (1.6.8).
-   **Playgama Bridge SDK**: done (storage, ads, audio/pause, loading progress, game_ready). Still to do: run the build through Playgama's QA tool; square-window letterbox (checklist 1.6.8: FIT leaves empty bars in a square window).
+3. **Playgama**: draft game "Forge Drop" id `cmxnnp3ao08hoih0hjlrlw5q4`; 3 covers uploaded; archive `forge-drop-1.0.0` uploaded 2026-12-14, build check PASSED (Bridge 2.5.2). Zip = git-tracked index.html, playgama-bridge-config.json, js, lib, fonts, assets minus *_original.* and music_8bit.*. Next: certification in the QA tool, form. Square-window fill (1.6.8) fixed with EXPAND scaling.
+   **Playgama Bridge SDK**: done (storage, ads, audio/pause, loading progress, game_ready). Still to do: run the build through Playgama's QA tool;
 4. Balance pass: done for all three forges (see targets above). Open: long final levels in later forges; whether to reward reforging before moving forge.
 5. First-time tutorial (3 steps: tap hammer, tap metal, buy upgrade).
 6. Settings: mute is done (one button for all sound). Still open: separate music/sfx, reset save (gear icon is in assets/art/ui).
