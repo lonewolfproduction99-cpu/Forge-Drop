@@ -217,6 +217,10 @@ const ASSETS = {
     press_column:  { file: 'assets/art/machines/press_column.png',  scale: 3 },  // developer's own art, 9x10, repeats (press + engraver)
     press_plate:   { file: 'assets/art/machines/press_plate.png',   scale: 3 },  // developer's own art, 37x10
     engrave_plate: { file: 'assets/art/machines/engrave_plate.png', scale: 3 },  // developer's own art, 37x10
+    polish_head:   { file: 'assets/art/machines/polish_head.png',   scale: 3 },  // developer's own art, 34x14
+    plater_plate:  { file: 'assets/art/machines/plater_plate.png',  scale: 3 },  // developer's own art, 37x10
+    lever_handle:  { file: 'assets/art/machines/lever_handle.png',  scale: 3 },  // developer's own art, 5x16, pivots at bottom centre
+    lever_base:    { file: 'assets/art/machines/lever_base.png',    scale: 3 },  // developer's own art, 18x6, pin centred on art px (9, 2.5)
     quench_end:    { file: 'assets/art/machines/quench_end.png',    scale: 3 },  // developer's own art, 6x30, dark edge on the left (flipped for the right end)
     quench_mid:    { file: 'assets/art/machines/quench_mid.png',    scale: 3 },  // developer's own art, 8x30, repeats sideways
     quench_water:  { file: 'assets/art/machines/quench_water.png',  scale: 3 },  // developer's own art, 8x19, repeats sideways; shown see-through
@@ -841,7 +845,7 @@ class Forge extends Phaser.Scene {
     const lv = this.add.container(lx, ly).setDepth(9);
     if (FROM_FILE.has('lever_base') && FROM_FILE.has('lever_handle')) {
       this.leverArm = this.add.image(0, 0, 'lever_handle').setOrigin(0.5, 1).setScale(3);
-      lv.add([this.leverArm, this.add.image(0, 0, 'lever_base').setOrigin(0.5, 0.5).setScale(3)]);
+      lv.add([this.leverArm, this.add.image(0, 0, 'lever_base').setOrigin(9.5 / 18, 2.5 / 6).setScale(3)]);
       this.leverKnob = null;
     } else {
       // Stand-in until the lever art is drawn.
