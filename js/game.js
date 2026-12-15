@@ -152,7 +152,8 @@ const dayStr = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.g
 const BAL = { pourStart: 1.6, costGrowth: 1.35, gradeGrowth: 1.22, gradeMult: 1.1, goalBase: [500, 1500, 2500], goalGrowth: [5.3, 6.0, 6.6], orderReward: 0.15, starDiv: 200000,
   machGrowth: 2.6,   // extra price growth for Machines levels past 14 (the 'keep up with the belt' levels)
   refGoal: 1.6,      // goals grow this much more per level from the refinery level (LV5) on
-  firstGoal: 0.5 };  // LV 1 goal share: the first level-up comes in well under a minute    // goals grow this much more per level from the refinery level (LV5) on
+  firstGoal: 0.5,    // LV 1 goal share: the first level-up comes in well under a minute
+  costBonus: 0.6 };  // upgrade prices follow permanent bonuses to this power: ×10 cash bonus = ×4 prices
 let L = FORGES[0];
 const isMaxed      = u => u.max != null && S.upg[u.id] >= u.max;
 const pourInterval = () => Math.max(0.35, BAL.pourStart * Math.pow(0.88, S.upg.smelt));
@@ -167,8 +168,9 @@ const bonusMult    = () => (1 + 0.1 * S.stars) * (1 + 0.25 * S.mastered) * (1 + 
 const gradeValue   = () => Math.pow(BAL.gradeMult, S.upg.grade);
 const baseValue    = () => gradeValue() * Math.pow(1.5, S.level - 1) * L.mult * bonusMult();
 const beltSpeed    = () => Math.min(300, 95 * (1 + 0.1 * S.upg.belt));
+// Upgrades cost more as permanent bonuses (stars, mastered forges, trophies) grow: × bonusMult ^ costBonus.
 const upgCost      = u => Math.floor(u.base * Math.pow(u.id === 'grade' ? BAL.gradeGrowth : BAL.costGrowth, S.upg[u.id])
-  * (u.id === 'hammer' ? Math.pow(BAL.machGrowth, Math.max(0, S.upg.hammer - MACH_KEEP)) : 1) * L.mult);
+  * (u.id === 'hammer' ? Math.pow(BAL.machGrowth, Math.max(0, S.upg.hammer - MACH_KEEP)) : 1) * L.mult * Math.pow(bonusMult(), BAL.costBonus));
 const levelGoal    = () => Math.floor(BAL.goalBase[S.forge] * (S.level === 1 ? BAL.firstGoal : 1) * Math.pow(BAL.goalGrowth[S.forge], S.level - 1) * Math.pow(BAL.refGoal, Math.max(0, S.level - REF.unlock + 1)) * L.mult);
 const starsOnReforge = () => Math.floor(Math.sqrt(S.runEarned / (BAL.starDiv * L.mult * BAL.goalBase[S.forge] / 500)));
 const boosted      = () => Date.now() < S.boostEnd;
@@ -755,6 +757,7 @@ class Forge extends Phaser.Scene {
     else this.add.rectangle(W / 2, 1064 + (216 + PAD) / 2, W + 2 * PAD, 216 + PAD, 0x0e0908).setDepth(10);
     this.btns = UPG.map((u, i) => {
       const c = this.add.container(12 + i * 176 + 84, 1191).setDepth(11);
+      c.homeX = c.x;
       const bg = this.nine(0, 0, 168, 148, 'panel', 0x909090);
       const name = this.add.text(0, -54, u.name, { fontFamily: FONT, fontSize: '17px', color: L.pal.accent }).setOrigin(0.5);
       const desc = this.add.text(0, -30, u.desc, { fontFamily: FONT, fontSize: '16px', color: '#c8b090' }).setOrigin(0.5);
@@ -1029,7 +1032,7 @@ class Forge extends Phaser.Scene {
     it.taps++; it.mult *= 1.25; this.orderEvent('glow');
     this.burst(it.x, it.y, 0xfff0c0, 6);
     this.floatText(it.x, it.y - 30, it.taps === 3 ? 'MAX!' : '+25%', '#fff0c0', 18);
-    this.tweens.add({ targets: it, scaleX: it.baseScale * 1.35, scaleY: it.baseScale * 0.7, duration: 60, yoyo: true });
+    this.tweens.add({ targets: it, scaleX: { from: it.baseScale, to: it.baseScale * 1.35 }, scaleY: { from: it.baseScale, to: it.baseScale * 0.7 }, duration: 60, yoyo: true });
     this.snd('tap', { rate: 1 + it.taps * 0.15 });
   }
 
@@ -1052,7 +1055,7 @@ class Forge extends Phaser.Scene {
     this.removeItem(it);
     this.floatText(B === BIN ? B.x - 30 : B.x + 40, B.y - 50, '+$' + fmt(v), it.plated ? '#fff6c8' : gem ? '#9ff6ff' : perfect ? '#ffd24a' : '#d8d8d8', it.plated ? 32 : perfect ? 30 : 24);
     this.burst(B.x, B.y - 30, it.plated ? 0xfff0a8 : gem ? 0x3ef0ff : 0xffd24a, it.plated ? 16 : perfect ? 12 : 5);
-    this.tweens.add({ targets: B === BIN ? this.binC : this.refBinC, scaleY: 0.9, duration: 60, yoyo: true });
+    this.tweens.add({ targets: B === BIN ? this.binC : this.refBinC, scaleY: { from: 1, to: 0.9 }, duration: 60, yoyo: true });
     this.snd('coin',
       { rate: perfect ? 1 + Math.min(this.combo, MAXCOMBO) * 0.03 : 0.8, volume: perfect ? 0.6 : 0.4 });
     this.updateCombo(cm);
@@ -1304,9 +1307,12 @@ class Forge extends Phaser.Scene {
   buy(u, c) {
     if (isMaxed(u)) { this.snd('error'); return; }
     const cost = upgCost(u);
-    if (S.cash < cost) { this.tweens.add({ targets: c, x: c.x + 6, duration: 40, yoyo: true, repeat: 2 }); this.snd('error'); return; }
+    // Card wiggles always start from the card's home spot, so fast taps can't walk it out of place.
+    if (c.homeX == null) c.homeX = c.x;
+    this.tweens.killTweensOf(c); c.setPosition(c.homeX, c.y).setScale(1);
+    if (S.cash < cost) { this.tweens.add({ targets: c, x: { from: c.homeX, to: c.homeX + 6 }, duration: 40, yoyo: true, repeat: 2 }); this.snd('error'); return; }
     S.cash -= cost; S.upg[u.id]++; S.stats.upgrades++;
-    this.tweens.add({ targets: c, scale: 1.08, duration: 70, yoyo: true });
+    this.tweens.add({ targets: c, scale: { from: 1, to: 1.08 }, duration: 70, yoyo: true });
     this.burst(c.x, c.y - 40, 0x7dff8a, 10);
     this.snd('click', { rate: 1.2 });
     this.refreshHUD(); save();
